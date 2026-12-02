@@ -125,7 +125,7 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/getnodalia/foundation",
     # Nodalia Design (MIT): the theme, icons and updater, pinned in Cargo.toml.
-    "https://github.com/danielmigueltejedor/nodalia-design",
+    "https://github.com/getnodalia/nodalia-design",
 ]
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 

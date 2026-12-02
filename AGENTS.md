@@ -145,7 +145,7 @@ a new crate needs a row here and in its `LAYERS` table.
 * **No upstream sync.** Ánima is its own app: nothing is merged in from another project, and there is
   no rename tooling. Credits for the code base's origin stay in `NOTICE` and About.
 * **Dependencies** come from crates.io or from getnodalia (`getnodalia/foundation`'s `vendor/*`
-  branches, `danielmigueltejedor/nodalia-design`), pinned by revision. Nothing depends on
+  branches, `getnodalia/nodalia-design`), pinned by revision. Nothing depends on
   repositories or services outside getnodalia and crates.io.
 * **NDL.** Ánima belongs to the Creator suite of the Nodalia Design Language. What is done and
   what is left is in `NODALIA_MIGRATION.md`; colours come from the theme tokens, NDL window
