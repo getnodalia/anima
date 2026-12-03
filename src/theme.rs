@@ -560,6 +560,24 @@ fn parses_as_font(bytes: &[u8]) -> bool {
 #[cfg(test)]
 mod georgian_face_tests {
     #[test]
+    fn the_interface_typeface_is_inter_in_every_build() {
+        // Inter comes from nodalia-typography, so a build without the fonts input still has it.
+        let width = |ctx: &egui::Context| {
+            let input =
+                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(100.0, 100.0))), ..Default::default() };
+            ctx.run_ui(input, |_| {}).textures_delta.clear();
+            ctx.fonts_mut(|f| f.glyph_width(&egui::FontId::proportional(20.0), 'W'))
+        };
+        let plain = egui::Context::default();
+        let before = width(&plain);
+        let ctx = egui::Context::default();
+        super::install_fonts(&ctx, None, None);
+        let after = width(&ctx);
+        assert!(after > 0.0 && (after - before).abs() > 0.01, "Inter's W ({after}) differs from egui's default ({before})");
+        assert_eq!(super::bundled_names().0, "Inter");
+    }
+
+    #[test]
     fn garbage_bytes_are_not_a_font() {
         assert!(!super::parses_as_font(b"not a font file at all"));
         assert!(!super::parses_as_font(&[]));
@@ -568,11 +586,10 @@ mod georgian_face_tests {
 
 /// Which typefaces are active (for About and diagnostics), in the interface language.
 pub fn font_summary() -> String {
-    match (nodalia_fonts::UI_FONT, nodalia_fonts::MONO_FONT) {
-        (Some(_), Some(_)) => tr!("Inter + JetBrains Mono (nodalia-fonts, {size} KB)", size = nodalia_fonts::NODALIA_FONT_BYTES / 1024),
-        (Some(_), None) => tr!("Inter + Hack (fallback)").into(),
-        (None, Some(_)) => tr!("Ubuntu (fallback) + JetBrains Mono").into(),
-        (None, None) => tr!("Ubuntu + Hack (built-in defaults; build with NODALIA_FONTS_DIR for Inter + JetBrains Mono)").into(),
+    // Inter is always bundled (nodalia-typography); only the data face depends on the build input.
+    match nodalia_fonts::MONO_FONT {
+        Some(_) => tr!("Inter + JetBrains Mono (nodalia-fonts, {size} KB)", size = nodalia_fonts::NODALIA_FONT_BYTES / 1024),
+        None => tr!("Inter + Hack (fallback)").into(),
     }
 }
 
@@ -587,14 +604,17 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
     use egui::{FontData, FontDefinitions, FontFamily};
     use std::sync::Arc;
     let mut defs = FontDefinitions::default();
-    for (bytes, name, family) in [
-        (nodalia_fonts::UI_FONT, "nodalia-inter", FontFamily::Proportional),
-        (nodalia_fonts::MONO_FONT, "nodalia-jetbrains-mono", FontFamily::Monospace),
-    ] {
-        if let Some(b) = bytes {
-            defs.font_data.insert(name.to_owned(), Arc::new(FontData::from_static(b)));
-            defs.families.entry(family).or_default().insert(0, name.to_owned());
-        }
+    // Inter always leads the interface: the build input's file when there is one, otherwise the
+    // variable font from `nodalia-typography`, so every build looks the same.
+    let mut inter = FontData::from_static(nodalia_fonts::UI_FONT.unwrap_or(nodalia_typography::INTER));
+    if nodalia_fonts::UI_FONT.is_none() {
+        inter.tweak.coords = egui::epaint::text::VariationCoords::new([(*b"wght", nodalia_typography::weight::REGULAR)]);
+    }
+    defs.font_data.insert("nodalia-inter".to_owned(), Arc::new(inter));
+    defs.families.entry(FontFamily::Proportional).or_default().insert(0, "nodalia-inter".to_owned());
+    if let Some(b) = nodalia_fonts::MONO_FONT {
+        defs.font_data.insert("nodalia-jetbrains-mono".to_owned(), Arc::new(FontData::from_static(b)));
+        defs.families.entry(FontFamily::Monospace).or_default().insert(0, "nodalia-jetbrains-mono".to_owned());
     }
     if let Some(b) = georgian_font() {
         defs.font_data.insert("nodalia-noto-sans-georgian".to_owned(), Arc::new(FontData::from_static(b)));
@@ -617,7 +637,7 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
 /// Names of the bundled typefaces actually embedded in this build.
 pub fn bundled_names() -> (&'static str, &'static str) {
     // i18n-exempt: font family names
-    (if nodalia_fonts::UI_FONT.is_some() { "Inter" } else { "Ubuntu" }, if nodalia_fonts::MONO_FONT.is_some() { "JetBrains Mono" } else { "Hack" })
+    ("Inter", if nodalia_fonts::MONO_FONT.is_some() { "JetBrains Mono" } else { "Hack" })
 }
 
 /// Typographic roles (docs/ui-guidelines.md › Typography). **Prose is proportional; data is

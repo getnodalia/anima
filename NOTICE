@@ -30,9 +30,13 @@ UI fonts, embedded through the egui crate `epaint_default_fonts`:
   Noto Emoji: SIL Open Font License 1.1. See licenses/fonts/OFL-1.1-NotoEmoji.txt.
   emoji-icon-font: MIT. See licenses/fonts/LICENSE-emoji-icon-font.txt.
 
-Official builds also embed, from the shared craft-fonts build input (CRAFT_FONTS_DIR):
-  Inter Regular and JetBrains Mono Regular: SIL Open Font License 1.1. Their licence texts ship
-  with the package as OFL-Inter.txt and OFL-JetBrainsMono.txt.
+Every build embeds Inter (variable font, unmodified) through the nodalia-typography crate of
+getnodalia/nodalia-design: SIL Open Font License 1.1, Copyright (c) The Inter Project Authors
+(https://github.com/rsms/inter); the licence text is nodalia_typography::INTER_LICENCE.
+
+Official builds also embed, from the optional fonts build input (NODALIA_FONTS_DIR):
+  JetBrains Mono Regular: SIL Open Font License 1.1. Its licence text ships with the package as
+  OFL-JetBrainsMono.txt.
 
 Rust crates (about 420 across all platforms) are permissively licensed (MIT, Apache-2.0, BSD,
 ISC, Zlib, BSL-1.0, Unicode-3.0, Unlicense, 0BSD). Where a crate offers a copyleft alternative,
