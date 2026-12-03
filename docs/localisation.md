@@ -76,7 +76,7 @@ accessibility audit fails on a name that the pseudo-locale didn't reach.
 
 ## Translating (translators)
 
-Translations live in the Craft family's shared repository,
+Translations live in the Nodalia family's shared repository,
 [getnodalia/foundation (vendor/nodalia-i18n)](https://github.com/getnodalia/foundation/tree/nodalia/i18n) (MIT OR Apache-2.0), in its
 format: `locales/<locale>/anima.tsv`, one row per string, `context<TAB>English<TAB>translation`
 (see its `docs/catalog-format.md`). Strings the apps share are in `locales/<locale>/common.tsv`

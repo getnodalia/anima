@@ -29,7 +29,7 @@ and a `v<version>` tag, created when its draft release is published (below).
 
 ## Installers and packaging
 
-`packaging/` holds every installer (ADR 0026), in the Craft family's layout, so the family's
+`packaging/` holds every installer (ADR 0026), in the Nodalia family's layout, so the family's
 shared release workflow builds them. `.github/workflows/release.yml` runs it on every push to
 the `release` branch (and by hand from the Actions tab):
 

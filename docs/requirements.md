@@ -54,7 +54,7 @@ Priority: **P0** = M0–M2 skeleton must have, **P1** = parity core, **P2** = lo
 | **Fidelity** | Analytic anti-aliasing (exact area coverage), correct non-zero and even-odd fill rules, gradient spread modes, premultiplied-alpha compositing. |
 | **Portability** | Windows, macOS, Linux desktop; the engine layers (L0–L5) also build for `wasm32-unknown-unknown`. |
 | **Accessibility** | Keyboard reachable commands, scalable UI, high-contrast theme, screen-reader labels via AccessKit. |
-| **Localisation** | Every interface string translatable, keyed by its English text (ADR 0040); catalogs from the Craft family's nodalia-i18n; a missing translation shows English, never an error. The command registry, CLI, MCP and file format stay English. |
+| **Localisation** | Every interface string translatable, keyed by its English text (ADR 0040); catalogs from the Nodalia family's nodalia-i18n; a missing translation shows English, never an error. The command registry, CLI, MCP and file format stay English. |
 | **Clean room** | Behaviour and look learned only from public documentation, public specs and observation. No proprietary code, shaders, presets or assets. |
 | **Licensing** | MIT OR Apache-2.0. Every third-party asset is permissively licensed and listed in `ATTRIBUTION.md`. |
 
@@ -78,14 +78,14 @@ Priority: **P0** = M0–M2 skeleton must have, **P1** = parity core, **P2** = lo
 
 ### Rejected options
 
-* **Tauri / Electron / any webview UI**: violates the Rust-only rule of the Craft family.
+* **Tauri / Electron / any webview UI**: violates the Rust-only rule of the Nodalia family.
 * **Skia / tiny-skia as the renderer of record**: good libraries, but owning the rasterizer is
   central to the project's rendering and performance goals and to cross-renderer determinism.
   tiny-skia stays acceptable as a *test-only* cross-check.
 * **A retained-mode UI toolkit**: more state to keep in sync with the document; egui's immediate
   mode plus a command engine gives one source of truth.
 
-## 3. Constraints and rules (inherited from the Craft family)
+## 3. Constraints and rules (inherited from the Nodalia family)
 
 1. Rust only; no unsafe (`unsafe_code = "forbid"` workspace-wide).
 2. Everything a user can do is a **command** with an id, label, menu path, shortcut, params schema

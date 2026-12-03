@@ -24,7 +24,7 @@ Unicode-3.0, Unlicense. Font licences (OFL-1.1, Ubuntu-font-1.0) are allowed **o
 "source-available" and unknown licences are **not allowed**. Crates.io and the explicitly allowlisted getnodalia/foundation repository are allowed;
 unknown registries and git sources remain denied. The native update checker uses `nodalia-update`
 (MIT OR Apache-2.0), pinned to a commit of `getnodalia/foundation (vendor/nodalia-libs)`; its HTTP, verification and
-platform installer code are shared with the other Craft apps. A narrowly approved exception
+platform installer code are shared with the other Nodalia apps. A narrowly approved exception
 accepts `webpki-root-certs` 1.0.12 under CDLA-Permissive-2.0 for Mozilla certificate data pulled
 in by the HTTPS verifier. It applies only to that data crate and version; the code licence
 allowlist is unchanged.
