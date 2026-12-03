@@ -242,6 +242,7 @@ dependencies = [
  "egui",
  "fontdb",
  "js-sys",
+ "nodalia-global-menu",
  "nodalia-open",
  "nodalia-theme",
  "nodalia-typography",
@@ -257,7 +258,6 @@ dependencies = [
  "web-time",
  "winreg",
  "winresource",
- "zbus",
 ]
 
 [[package]]
@@ -2822,6 +2822,15 @@ version = "0.1.0"
 source = "git+https://github.com/getnodalia/foundation?rev=7d584fd1c6d974f2728edf467a9582f923c1cf13#7d584fd1c6d974f2728edf467a9582f923c1cf13"
 dependencies = [
  "gif",
+]
+
+[[package]]
+name = "nodalia-global-menu"
+version = "0.1.0-alpha.1"
+source = "git+https://github.com/getnodalia/nodalia-design?rev=fa9f561bd22930a4f75dad023234125e4f8192ae#fa9f561bd22930a4f75dad023234125e4f8192ae"
+dependencies = [
+ "serde",
+ "zbus",
 ]
 
 [[package]]
