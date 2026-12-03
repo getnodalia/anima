@@ -270,7 +270,7 @@ command line and assistant tools described in [Working headless](working-headles
 behave the same everywhere. Error messages, import reports and the text of confirmations are
 still in English for now.
 
-Today Ánima's interface is in English only. Translations come from the Craft family's shared
+Today Ánima's interface is in English only. Translations come from the Nodalia family's shared
 translation catalogues, which don't have an Ánima catalogue yet; Preferences says so when your
 build has no other languages. If you would like to translate Ánima, open an issue on
 [GitHub](https://github.com/getnodalia/anima/issues).

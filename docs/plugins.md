@@ -1,7 +1,7 @@
 # Plug-ins: the WebAssembly plug-in API (ABI v1)
 
 Ánima plug-ins are **WebAssembly modules** run in a sandbox, the same host model as the other
-Craft apps (PhotoCraft's filter plug-ins). One `.wasm` file works on Windows, macOS, Linux and,
+Nodalia apps (PhotoCraft's filter plug-ins). One `.wasm` file works on Windows, macOS, Linux and,
 later, the web build. A plug-in adds a command: it reads the open document and changes it
 through Ánima's own command registry, so everything it does is checked like any other edit
 and can be undone in one step. The decision and the alternatives are in
