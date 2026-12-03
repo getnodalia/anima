@@ -78,19 +78,14 @@ Paste reads a picture copied in another app through `arboard` (MIT OR Apache-2.0
 was in `Cargo.lock` and in the inventory; it is now also a direct dependency of the desktop
 app. No crate was added to the build, and the web build does not use it.
 
-### Opening documents on macOS (2026-11-11, ADR 0062)
+### Opening documents (2026-12-03, ADR 0062)
 
-New crate, from crates.io, macOS builds only: `fmv-macos-events` 0.1.0 (MIT OR Apache-2.0),
-pinned with `=`. It registers AppKit's open-documents and quit Apple Event handlers so that
-Ánima's own code stays free of `unsafe`. It was read in full before it was added: about 170
-lines, no network or file access. Its `objc2` 0.6, `objc2-app-kit` 0.3 and `objc2-foundation`
-0.3 (MIT, Zlib OR Apache-2.0 OR MIT) were already in the tree through wgpu. No new licence. It
-declares `rust-version = 1.95`, so the workspace's minimum Rust is now 1.95.
-**Audit note:** the crate is built only for `cfg(target_os = "macos")`, is pinned with `=0.1.0`
-(the checksum is in `Cargo.lock`), and its licence is checked by `cargo deny`. It registers
-two Apple Event handlers (open documents, quit) and an observer, and returns paths through a
-main-thread inbox. It has no network, file or process access, and no build script. Read any
-new version in full before it comes in.
+Documents the file manager opens, the macOS open-documents and quit Apple Events and the
+hand-over of a second launch to the running window come from `nodalia-open`
+(MIT OR Apache-2.0), a crate of `getnodalia/nodalia-design` pinned by `rev` in the workspace
+`Cargo.toml`. Its Objective-C interop is isolated there, so Ánima's own code stays free of
+`unsafe`. It replaces the third-party `fmv-macos-events` crate that ADR 0062 first used, so that
+dependency is gone from the tree; ADR 0062 records the history.
 
 ### The user guide (2026-11-11, ADR 0069)
 
