@@ -361,8 +361,11 @@ fn main() -> eframe::Result {
         },
     };
     // macOS hands documents over as Apple Events, the one that launched the app included: listen
-    // from before the event loop starts until it ends (ADR 0062).
-    let _documents = platform::listen_for_documents();
+    // from before the event loop starts until it ends (ADR 0062). A launch that only names files
+    // goes to the Ánima already running on Linux and Windows.
+    let Some(_documents) = platform::listen_for_documents(control.is_none() && shot.is_none()) else {
+        return Ok(());
+    };
 
     // The window: the graphics asked for, then this platform's order down to OpenGL. A way that
     // fails or panics before the window is up falls through to the next; a start that died

@@ -774,11 +774,10 @@ pub fn usable_position(at: [f32; 2], monitor: Option<egui::Vec2>) -> Option<egui
 // ----- documents the system asks Ánima to open (ADR 0062) ------------------------------------
 
 /// Something the system asked of the running app, outside its windows.
-// Only macOS hands documents to a running app; elsewhere the tests make requests.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SystemRequest {
-    /// Open these files (macOS: a double-click in Finder, a drop on the Dock icon, Open With).
+    /// Open these files (a double-click in Finder or Explorer, a drop on the Dock icon, Open With,
+    /// a second launch that only named files).
     Open(Vec<PathBuf>),
     /// Quit (macOS: the Dock's Quit, logging out): through the unsaved-changes guard.
     Quit,
@@ -791,11 +790,9 @@ thread_local! {
 }
 
 /// Most requests kept between two frames (a flood of Apple Events can't grow memory).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 const MAX_REQUESTS: usize = 64;
 
 /// Queues a request for the next frame.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn push_request(r: SystemRequest) {
     REQUESTS.with(|q| {
         let mut q = q.borrow_mut();
@@ -807,13 +804,13 @@ pub fn push_request(r: SystemRequest) {
 
 /// The requests that arrived since the last frame, in order.
 pub fn take_requests() -> Vec<SystemRequest> {
-    #[cfg(target_os = "macos")]
-    MAC_INBOX.with(|i| {
+    #[cfg(not(target_arch = "wasm32"))]
+    INBOX.with(|i| {
         if let Some(inbox) = i.borrow().as_ref() {
             for e in inbox.drain() {
                 push_request(match e {
-                    fmv_macos_events::Event::Open(paths) => SystemRequest::Open(paths),
-                    fmv_macos_events::Event::Quit => SystemRequest::Quit,
+                    nodalia_open::Request::Open(paths) => SystemRequest::Open(paths),
+                    nodalia_open::Request::Quit => SystemRequest::Quit,
                 });
             }
         }
@@ -821,44 +818,49 @@ pub fn take_requests() -> Vec<SystemRequest> {
     REQUESTS.with(|q| std::mem::take(&mut *q.borrow_mut()))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(not(target_arch = "wasm32"))]
 thread_local! {
-    static MAC_INBOX: std::cell::RefCell<Option<fmv_macos_events::Inbox>> = const { std::cell::RefCell::new(None) };
+    static INBOX: std::cell::RefCell<Option<nodalia_open::Inbox>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Listens for documents the system hands over while Ánima runs. Keep the result until the
 /// event loop returns. On macOS it must start before the event loop does, so the document that
-/// launched the app (sent as an Apple Event, not on the command line) isn't missed. Windows and
-/// Linux pass that document on the command line (`main`), and a second document starts a second
-/// Ánima, so there is nothing to listen for there.
+/// launched the app (sent as an Apple Event, not on the command line) isn't missed; on Linux and
+/// Windows a launch that only names files hands them to the Ánima already running (ADR 0062).
 pub struct DocumentListener {
-    #[cfg(target_os = "macos")]
-    _registration: fmv_macos_events::Registration,
+    #[cfg(not(target_arch = "wasm32"))]
+    _opener: nodalia_open::Opener,
 }
 
+/// Starts listening. `None`: another Ánima took this launch's files, so this one should exit.
+/// `hand_over` is off for runs that keep a window of their own (`--control`, screenshots).
 #[cfg(not(target_arch = "wasm32"))]
-pub fn listen_for_documents() -> DocumentListener {
-    #[cfg(target_os = "macos")]
+pub fn listen_for_documents(hand_over: bool) -> Option<DocumentListener> {
+    let opener = match nodalia_open::Config::new("dev.danielmiguelt.Anima")
+        .hand_over(hand_over)
+        .handle_quit(true)
+        .start(std::env::args_os().skip(1))
     {
-        let (registration, inbox) = fmv_macos_events::Registration::install();
-        MAC_INBOX.with(|i| *i.borrow_mut() = Some(inbox));
-        DocumentListener { _registration: registration }
-    }
-    #[cfg(not(target_os = "macos"))]
-    DocumentListener {}
+        nodalia_open::Launch::Forwarded => return None,
+        nodalia_open::Launch::Run(opener) => opener,
+    };
+    INBOX.with(|i| *i.borrow_mut() = Some(opener.inbox()));
+    Some(DocumentListener { _opener: opener })
 }
 
 /// A request that arrives while the app is idle wakes it.
-#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+#[cfg(not(target_arch = "wasm32"))]
 pub fn wake_on_requests(ctx: &egui::Context) {
-    #[cfg(target_os = "macos")]
-    MAC_INBOX.with(|i| {
+    INBOX.with(|i| {
         if let Some(inbox) = i.borrow().as_ref() {
             let ctx = ctx.clone();
             inbox.set_wake(move || ctx.request_repaint());
         }
     });
 }
+
+#[cfg(target_arch = "wasm32")]
+pub fn wake_on_requests(_ctx: &egui::Context) {}
 
 /// Arguments the system adds that aren't files: macOS before 10.9 passed `-psn_0_12345` (the
 /// process serial number) to apps started from Finder.

@@ -132,6 +132,8 @@ anima-cli = { path = "crates/cli" }
 # Release checks and in-place updates, shared by the Nodalia apps (MIT). Without its egui windows:
 # Ánima draws its own with the egui it already uses.
 nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "55ef2eccee0ca0fda67bd1d31bfabb1a82ea098f" }
+# Documents the file manager opens with Ánima: arguments, the macOS open-documents event and the hand-over to a running window.
+nodalia-open = { git = "https://github.com/getnodalia/nodalia-design", rev = "9f6840e101ee411be1e8e2105f797dbe593b37fe" }
 
 eframe = { workspace = true, features = ["links"] }
 rfd.workspace = true
@@ -150,9 +152,6 @@ cpal = { version = "0.18", optional = true }
 # the portal file dialogs (rfd) and accesskit already bring (MIT).
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5.19"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-fmv-macos-events = "=0.1.0"
 
 # The system's high-contrast setting (ADR 0064): one registry value. MIT.
 [target.'cfg(windows)'.dependencies]
