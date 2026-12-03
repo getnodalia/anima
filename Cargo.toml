@@ -150,7 +150,7 @@ cpal = { version = "0.18", optional = true }
 # objc2 / objc2-app-kit / objc2-foundation are the versions wgpu already brings on macOS.
 # The global menu on Linux desktops with a top-bar menu: the shared exporter from nodalia-design.
 [target.'cfg(target_os = "linux")'.dependencies]
-nodalia-global-menu = { git = "https://github.com/getnodalia/nodalia-design", rev = "fa9f561bd22930a4f75dad023234125e4f8192ae" }
+nodalia-global-menu = { git = "https://github.com/getnodalia/nodalia-design", rev = "fa9f561bd22930a4f75dad023234125e4f8192ae", version = "0.1.0-alpha.1" }
 
 # The system's high-contrast setting (ADR 0064): one registry value. MIT.
 [target.'cfg(windows)'.dependencies]
