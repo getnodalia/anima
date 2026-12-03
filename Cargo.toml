@@ -120,7 +120,7 @@ web-time.workspace = true
 # The system's interface language, for the default language (ADR 0040; MIT OR Apache-2.0).
 sys-locale = "0.3"
 # The Nodalia Design Language (MIT): palette, creator-suite parts, icons and window controls.
-nodalia-typography = { git = "https://github.com/getnodalia/nodalia-design", rev = "98ba93fc31f0dfd842a86c08479c7f8e34c5c883" }
+nodalia-typography = { git = "https://github.com/getnodalia/nodalia-design", rev = "b074532239ef2316d963b1cbf36b00eb3a7d4159" }
 nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "55ef2eccee0ca0fda67bd1d31bfabb1a82ea098f", features = ["creator"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
