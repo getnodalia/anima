@@ -511,8 +511,6 @@ pub fn apply_palette(ctx: &egui::Context, palette: Palette) {
         s.text_styles.insert(TextStyle::Small, font(Type::Caption));
         s.text_styles.insert(TextStyle::Heading, font(Type::Title));
         s.text_styles.insert(TextStyle::Monospace, font(Type::Data));
-        // Lists and side bars stop at their ends: no stretching past the top or bottom on a trackpad.
-        s.spacing.scroll.kinetic.rubber_band = false;
     });
 }
 
