@@ -836,10 +836,7 @@ pub struct DocumentListener {
 /// `hand_over` is off for runs that keep a window of their own (`--control`, screenshots).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn listen_for_documents(hand_over: bool) -> Option<DocumentListener> {
-    let opener = match nodalia_open::Config::new("dev.danielmiguelt.Anima")
-        .hand_over(hand_over)
-        .handle_quit(true)
-        .start(std::env::args_os().skip(1))
+    let opener = match nodalia_open::Config::new("dev.danielmiguelt.Anima").hand_over(hand_over).handle_quit(true).start(std::env::args_os().skip(1))
     {
         nodalia_open::Launch::Forwarded => return None,
         nodalia_open::Launch::Run(opener) => opener,
