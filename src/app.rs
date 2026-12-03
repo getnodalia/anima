@@ -4781,7 +4781,7 @@ impl App {
     #[cfg(target_os = "linux")]
     fn serve_global_menu(&mut self, ctx: &egui::Context) {
         let Some(menu) = self.global_menu.as_ref() else { return };
-        let picked: Vec<String> = menu.commands.try_iter().collect();
+        let picked: Vec<String> = menu.take();
         for id in &picked {
             crate::global_menu::run(self, ctx, id);
         }
