@@ -45,7 +45,7 @@ nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "0a1aede
 # (default) features, so the tree keeps one wgpu build.
 wgpu = "30"
 # The WGSL front end wgpu already builds, for checking the shaders in tests.
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
 pollster = "1"
 bytemuck = "1"
 anima-actions = { path = "crates/actions" }
