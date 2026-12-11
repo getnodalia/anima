@@ -15,9 +15,9 @@ repository = "https://github.com/getnodalia/anima"
 rust-version = "1.95"
 
 [workspace.dependencies]
-nodalia-video = { git = "https://github.com/getnodalia/foundation", rev = "c91e7e5d2081e94a5c8ac48e48ab00008a1842e7", default-features = false, features = ["screen-video"] }
-nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "d6ba152de9691955180f2938502ddbd010ef45ea" }
-nodalia-lottie = { git = "https://github.com/getnodalia/foundation", rev = "5cbd1543e9c006064904465d2503bbd223e7e3a6" }
+nodalia-video = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c", default-features = false, features = ["screen-video"] }
+nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
+nodalia-lottie = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
 anima-geom = { path = "crates/geom" }
 anima-doc = { path = "crates/doc" }
 anima-render = { path = "crates/render" }
@@ -30,17 +30,17 @@ anima-plugins = { path = "crates/plugins" }
 anima-audio = { path = "crates/audio" }
 anima-gpu = { path = "crates/gpu" }
 anima-guide = { path = "crates/guide" }
-nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
+nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
 nodalia-mime = { version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
 nodalia-html = { version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13", default-features = false }
-nodalia-audio = { git = "https://github.com/getnodalia/foundation", rev = "b0128030e39b29167ff747cc2225dfabeb99160f", default-features = false, features = ["decode", "pcm-encode"] }
-nodalia-gif = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
+nodalia-audio = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c", default-features = false, features = ["decode", "pcm-encode"] }
+nodalia-gif = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
 # Isolate the already-merged APNG container from the existing raster-codec pin.
 nodalia-apng-container = { package = "nodalia-image-codecs", version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "4199c47f5dc9f8dac749c4609a8aa132219036b1", default-features = false }
-nodalia-image-codecs = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
-nodalia-webp = { git = "https://github.com/getnodalia/foundation", rev = "5fecd8b44f86c7cf801944d5ea4142f16f1fe747" }
-nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4" }
-nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4" }
+nodalia-image-codecs = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
+nodalia-webp = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
+nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
+nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "9aed20f15c081032b2122a762d58d38cb0ee6c4c" }
 # The GPU stage (ADR 0019) uses the wgpu that eframe's egui-wgpu brings, with the same
 # (default) features, so the tree keeps one wgpu build.
 wgpu = "30"
@@ -59,14 +59,14 @@ i_overlay = { version = "9.2", default-features = false }
 # wgpu is the primary renderer; glow (OpenGL) is the fallback for GPUs/VMs where wgpu fails.
 # Default features off: we skip `links` (opening web links pulls in url/idna/ICU Unicode
 # tables we don't use) and the web-only screen-reader shim. Same set as PhotoCraft, plus glow.
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "glow", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "glow", "wayland", "x11"] }
 # Native file dialogs: Windows common dialogs, macOS NSOpenPanel, Linux XDG desktop portal.
 rfd = "0.18"
 # Lists and loads the OS's installed fonts for Preferences › Appearance (MIT).
 # Without the `fontconfig` feature, Linux scans the standard font folders directly
 # (/usr/share/fonts, /usr/local/share/fonts, ~/.local/share/fonts, ~/.fonts).
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "memmap"] }
-egui = "0.37"
+egui = "0.38"
 # `Instant` and `SystemTime` that work in the browser too (std's panic on wasm32-unknown-unknown);
 # on other targets a re-export of std::time (MIT OR Apache-2.0; already in the tree via winit).
 web-time = "1"
@@ -120,8 +120,8 @@ web-time.workspace = true
 # The system's interface language, for the default language (ADR 0040; MIT OR Apache-2.0).
 sys-locale = "0.3"
 # The Nodalia Design Language (MIT): palette, creator-suite parts, icons and window controls.
-nodalia-typography = { git = "https://github.com/getnodalia/nodalia-design", rev = "b074532239ef2316d963b1cbf36b00eb3a7d4159" }
-nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "55ef2eccee0ca0fda67bd1d31bfabb1a82ea098f", features = ["creator"] }
+nodalia-typography = { git = "https://github.com/getnodalia/nodalia-design", rev = "83123547f7c1e4709a9dea1fc1d65da97b3ebef3" }
+nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "83123547f7c1e4709a9dea1fc1d65da97b3ebef3", features = ["creator"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The user guide, bundled for Help › User Guide (ADR 0069). The web build serves it as pages instead.
@@ -131,9 +131,9 @@ anima-guide.workspace = true
 anima-cli = { path = "crates/cli" }
 # Release checks and in-place updates, shared by the Nodalia apps (MIT). Without its egui windows:
 # Ánima draws its own with the egui it already uses.
-nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "ab812bf438e0b089d6bf0ef39e7925a4dc9f7b00" }
+nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "83123547f7c1e4709a9dea1fc1d65da97b3ebef3" }
 # Documents the file manager opens with Ánima: arguments, the macOS open-documents event and the hand-over to a running window.
-nodalia-open = { git = "https://github.com/getnodalia/nodalia-design", rev = "9f6840e101ee411be1e8e2105f797dbe593b37fe" }
+nodalia-open = { git = "https://github.com/getnodalia/nodalia-design", rev = "83123547f7c1e4709a9dea1fc1d65da97b3ebef3" }
 
 eframe = { workspace = true, features = ["links"] }
 rfd.workspace = true
@@ -161,7 +161,7 @@ winreg = "0.56"
 # smaller. The browser glue is wasm-bindgen's (MIT OR Apache-2.0), already under eframe's web
 # backend.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
