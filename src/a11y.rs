@@ -946,9 +946,10 @@ mod tests {
             }
             assert_eq!((crate::theme::palette(), T.panel, ctx.theme() == egui::Theme::Dark), (palette, tokens.panel, tokens.dark));
         }
-        // The light look's controls carry their hairline; Graphite's stay flat.
+        // The light look's controls are flat fills too: no hairline.
         app.set_prefs(&ctx, crate::prefs::Prefs { theme: Palette::Light, theme_follows_system: Some(false), ..app.prefs.clone() });
-        assert_eq!(ctx.global_style().visuals.widgets.inactive.bg_stroke.color, LIGHT.border);
+        assert_eq!(ctx.global_style().visuals.widgets.inactive.bg_stroke, egui::Stroke::NONE);
+        assert_ne!(LIGHT.header, LIGHT.panel);
         crate::theme::apply_palette(&egui::Context::default(), Palette::Graphite);
     }
 

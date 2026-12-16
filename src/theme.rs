@@ -97,8 +97,8 @@ pub struct Tokens {
     /// A light-on-dark palette (Graphite, high contrast) or dark-on-light (Light, ADR 0077): which
     /// of egui's base looks the widgets start from (text cursor, scroll bars, resize grips).
     pub dark: bool,
-    /// Buttons and fields carry a hairline in `border` at rest: the light look, where a flat grey
-    /// on a light panel would read as a printed box rather than a control.
+    /// Buttons and fields carry a hairline in `border` at rest. No look turns it on: a control is a
+    /// fill a shade off its background, never an outline.
     pub control_hairline: bool,
     /// Timeline: the tint on every fifth frame column (a whisper of light on dark, of shade on
     /// light).
@@ -321,7 +321,7 @@ pub const LIGHT: Tokens = Tokens {
     kind_button: rgb(0xb06c08),
     control_outline: false,
     dark: false,
-    control_hairline: true,
+    control_hairline: false,
     cell_tint: Color32::from_black_alpha(9),
     stage_edge: Color32::from_black_alpha(70),
     window_shadow: 46,
@@ -476,11 +476,19 @@ pub fn apply_palette(ctx: &egui::Context, palette: Palette) {
     } else {
         Stroke::NONE
     };
-    v.widgets.inactive.weak_bg_fill = t.header;
+    // With no outline, a button must be a shade off every surface it sits on: where the control
+    // fill is the colour of dialogs (the light look), buttons rest a step darker and hover two.
+    let flat_on_dialogs = rest == Stroke::NONE && t.header == t.panel_alt;
+    let (button, button_hover) = if flat_on_dialogs { (t.hover, t.hover.lerp_to_gamma(t.text, 0.1)) } else { (t.header, t.hover) };
+    v.widgets.inactive.weak_bg_fill = button;
     v.widgets.inactive.bg_fill = t.header;
     v.widgets.inactive.bg_stroke = rest;
+    // Likewise a field the colour of its panel takes the button fill to show.
+    if rest == Stroke::NONE && t.field == t.panel {
+        v.text_edit_bg_color = Some(button);
+    }
     v.widgets.inactive.fg_stroke = Stroke::new(1.5, t.text);
-    v.widgets.hovered.weak_bg_fill = t.hover;
+    v.widgets.hovered.weak_bg_fill = button_hover;
     v.widgets.hovered.bg_fill = t.hover;
     v.widgets.hovered.bg_stroke = if t.control_outline { Stroke::new(1.0, t.text) } else { Stroke::NONE };
     v.widgets.hovered.fg_stroke = Stroke::new(1.5, t.text);

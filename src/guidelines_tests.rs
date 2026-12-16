@@ -182,7 +182,8 @@ fn palette_meets_contrast_and_target_minimums() {
         lum(LIGHT.field) >= lum(LIGHT.panel) && lum(LIGHT.panel) > lum(LIGHT.panel_alt) && lum(LIGHT.panel) > lum(LIGHT.chrome),
         "light surfaces step down from fields and islands to the frame"
     );
-    const { assert!(LIGHT.control_hairline && !GRAPHITE.control_hairline, "light controls carry a hairline") };
+    const { assert!(!LIGHT.control_hairline && !GRAPHITE.control_hairline, "controls are fills, never hairlines") };
+    assert_ne!(LIGHT.header, LIGHT.panel, "a light button is a shade off its panel");
     // Every palette the preferences offer is checked, once each.
     assert!(Palette::ALL.iter().all(|(p, _, _)| matches!(p, Palette::Graphite | Palette::HighContrast | Palette::Light)));
     for p in [Palette::Graphite, Palette::Light, Palette::HighContrast] {
