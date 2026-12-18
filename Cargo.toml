@@ -43,7 +43,7 @@ nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "0a1aede
 nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4" }
 # The GPU stage (ADR 0019) uses the wgpu that eframe's egui-wgpu brings, with the same
 # (default) features, so the tree keeps one wgpu build.
-wgpu = "30"
+wgpu = "31"
 # The WGSL front end wgpu already builds, for checking the shaders in tests.
 naga = { version = "30", features = ["wgsl-in"] }
 pollster = "1"
