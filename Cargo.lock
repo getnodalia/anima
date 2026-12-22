@@ -242,6 +242,7 @@ dependencies = [
  "egui",
  "fontdb",
  "js-sys",
+ "nodalia-caption",
  "nodalia-global-menu",
  "nodalia-open",
  "nodalia-splash",
@@ -2803,6 +2804,15 @@ dependencies = [
  "nodalia-xml 0.1.0 (git+https://github.com/getnodalia/foundation?rev=b0128030e39b29167ff747cc2225dfabeb99160f)",
  "symphonia",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "nodalia-caption"
+version = "0.1.0-alpha.1"
+source = "git+https://github.com/getnodalia/nodalia-design?rev=e862fd8e6151bde3903a45d0f659fd0087652011#e862fd8e6151bde3903a45d0f659fd0087652011"
+dependencies = [
+ "egui",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

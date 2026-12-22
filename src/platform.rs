@@ -680,10 +680,11 @@ pub fn app_icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(png).unwrap_or_default()
 }
 
-/// Whether the editor draws Nodalia's window controls in its top bar and has no title bar of the
-/// system's: on Linux, unless Preferences chose the desktop's (NDL).
+/// Whether the editor draws the window controls in its top bar and has no title bar of the
+/// system's: always on Windows, with buttons in Windows' style, and on Linux with Nodalia's unless
+/// Preferences chose the desktop's (NDL).
 pub fn nodalia_controls(choice: crate::prefs::WindowControls) -> bool {
-    OS == Os::Linux && choice == crate::prefs::WindowControls::Nodalia
+    nodalia_caption::WANTED || (OS == Os::Linux && choice == crate::prefs::WindowControls::Nodalia)
 }
 
 /// Space left of the top bar's content for the macOS traffic-light buttons.
