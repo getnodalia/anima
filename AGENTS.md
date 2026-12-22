@@ -149,7 +149,8 @@ a new crate needs a row here and in its `LAYERS` table.
   repositories or services outside getnodalia and crates.io.
 * **NDL.** Ánima belongs to the Creator suite of the Nodalia Design Language. What is done and
   what is left is in `NODALIA_MIGRATION.md`; colours come from the theme tokens, NDL window
-  controls on Linux only, native ones on macOS and Windows. No GTK or libadwaita.
+  controls on Linux only, native ones on macOS and Windows-style ones in the top bar on Windows
+  (`nodalia-caption`). No GTK or libadwaita.
 * **CI** runs on standard GitHub-hosted runners only, actions pinned to a commit SHA, least
   permissions. Keep CI changes in their own pull request unless a change cannot work without them.
 
