@@ -580,7 +580,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     crate::brushtool::start(app, &points, xf, now)
                 }
                 // With the Faucet on, the eraser deletes on a click instead.
-                Tool::Eraser if !app.eraser.faucet => crate::erasertool::start(app, to_v(sp)),
+                Tool::Eraser if !app.eraser.faucet => {
+                    let drag = crate::erasertool::start(app, to_v(sp));
+                    for p in crate::brushtool::press_points(ui.ctx(), xf) {
+                        crate::brushtool::sample(app, crate::brushtool::PenPoint::plain(p.at), xf, now);
+                    }
+                    drag
+                }
                 Tool::Pen | Tool::Text | Tool::PaintBucket | Tool::InkBottle | Tool::Eyedropper | Tool::Eraser => Drag::None,
                 // The press snaps to points, lines and fill edges (ADR 0045).
                 Tool::Rect | Tool::Oval | Tool::Star | Tool::Line => {
