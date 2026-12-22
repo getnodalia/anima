@@ -328,7 +328,7 @@ pub(crate) fn picker(ui: &mut egui::Ui, popup: Id, c: &mut [u8; 4], alpha: bool,
                     let v = ui.visuals_mut();
                     v.widgets.inactive.bg_fill = T.hover;
                     v.selection.bg_fill = T.accent;
-                    ui.add(egui::Slider::new(&mut pct, 0.0..=100.0).show_value(false))
+                    ui.add(nodalia_theme::slider::Slider::new(&mut pct, 0.0..=100.0).show_value(false))
                 })
                 .inner
                 .named(name);
