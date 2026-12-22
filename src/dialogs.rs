@@ -35,20 +35,20 @@ fn banner_stay(ui: &mut egui::Ui, p: &mut crate::prefs::Prefs, indent: f32) {
         let indent = indent + ui.spacing().item_spacing.x;
         ui.horizontal(|ui| {
             ui.add_space(indent);
-            ui.label(text(Type::Body, texts.stay));
+            ui.label(text(Type::Body, crate::i18n::shared(texts.stay)));
         });
         ui.horizontal(|ui| {
             ui.add_space(indent);
             egui::ComboBox::from_id_salt("pref_banner_stay")
                 .width(260.0)
-                .selected_text(text(Type::Body, texts.stay_option(p.loading_banner_stay)))
+                .selected_text(text(Type::Body, crate::i18n::shared(&texts.stay_option(p.loading_banner_stay))))
                 .show_ui(ui, |ui| {
                     for seconds in nodalia_splash::preference::STAYS {
-                        ui.selectable_value(&mut p.loading_banner_stay, seconds, text(Type::Body, texts.stay_option(seconds)));
+                        ui.selectable_value(&mut p.loading_banner_stay, seconds, text(Type::Body, crate::i18n::shared(&texts.stay_option(seconds))));
                     }
                 })
                 .response
-                .set_name(texts.stay);
+                .set_name(&crate::i18n::shared(texts.stay));
         });
     });
 }
