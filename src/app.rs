@@ -4767,7 +4767,12 @@ impl eframe::App for App {
         crate::remote::finish(self);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        if platform::OS == platform::Os::Mac {
+            // AppKit moves the traffic lights back whenever it lays the window out again.
+            let bar = egui::Rangef::new(0.0, crate::header::HEIGHT);
+            frame.set_traffic_lights_position(ui.ctx(), bar, platform::MAC_LIGHTS_LEFT);
+        }
         // Stage work on the window's device is submitted only while this frame runs (ADR 0105).
         let _in_frame = crate::gpu_stage::in_frame(ui.ctx());
         self.frame(ui);

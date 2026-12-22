@@ -30,8 +30,6 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> f32 {
     let mut tops = Vec::with_capacity(TOP_MENUS.len());
     let mut end = ui.max_rect().left();
     egui::MenuBar::new().ui(ui, |ui| {
-        // Keep platform-specific spacing here if the menu row ever shares the title bar again.
-        ui.add_space(platform::menu_inset());
         if platform::OS == Os::Mac {
             // The application menu, as every Mac app has (About, Settings, Quit).
             ui.menu_button(text(Type::Body, "Ánima").strong(), |ui| {
