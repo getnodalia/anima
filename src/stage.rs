@@ -344,6 +344,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let (shift, alt, space, command) = ui.input(|i| (i.modifiers.shift, i.modifiers.alt, i.key_down(Key::Space), i.modifiers.command));
     let pointer = resp.hover_pos().or_else(|| resp.interact_pointer_pos());
     app.cursor_stage = pointer.filter(|p| canvas.contains(*p)).map(to_stage);
+    if !preview {
+        crate::brushtool::follow_pen_end(app, ui.ctx());
+    }
     let panning = app.tool == Tool::Hand || space || resp.dragged_by(egui::PointerButton::Middle);
     let paused = preview && !panning && !matches!(app.tool, Tool::Camera | Tool::Hand | Tool::Zoom | Tool::Select);
     // The Selection tool on the movie's picture: points there are the picture's (ADR 0082).
@@ -371,8 +374,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let hint_hot = pointer.and_then(hint_at);
 
     let xf = crate::pathtools::Xf { origin, zoom };
-    // Pen pressure, when a tablet reports it (the Brush tool's width follows it).
-    let pressure = crate::brushtool::frame_pressure(ui.ctx());
     // Tilt, where the toolkit reports it: the brushes' Tilt options show once it has (ADR 0093).
     crate::brushtool::note_tilt(app, crate::brushtool::frame_tilt(ui.ctx()));
     let now = ui.input(|i| i.time);
@@ -568,9 +569,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 Tool::GradientTransform => crate::gradient_tool::drag_start(app, press, xf),
                 Tool::Pencil => {
                     app.pencil = vec![to_v(sp)];
+                    for p in crate::brushtool::press_points(ui.ctx(), xf) {
+                        crate::pathtools::pencil_sample(app, p.at, xf);
+                    }
                     Drag::Pencil
                 }
-                Tool::Brush | Tool::PaintBrush => crate::brushtool::start(app, to_v(sp), pressure, now),
+                Tool::Brush | Tool::PaintBrush => {
+                    let points = crate::brushtool::press_points(ui.ctx(), xf);
+                    let points = if points.is_empty() { vec![crate::brushtool::PenPoint::plain(to_v(sp))] } else { points };
+                    crate::brushtool::start(app, &points, xf, now)
+                }
                 // With the Faucet on, the eraser deletes on a click instead.
                 Tool::Eraser if !app.eraser.faucet => crate::erasertool::start(app, to_v(sp)),
                 Tool::Pen | Tool::Text | Tool::PaintBucket | Tool::InkBottle | Tool::Eyedropper | Tool::Eraser => Drag::None,
@@ -758,9 +766,20 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 let d = *d;
                 crate::shape_envelope::drag_to(app, d, to_v(c));
             }
-            (Drag::Pencil, Some(c)) => crate::pathtools::pencil_sample(app, to_v(c), xf),
-            (Drag::Brush, Some(c)) => crate::brushtool::sample(app, to_v(c), pressure, xf, now),
-            (Drag::Eraser, Some(c)) => crate::brushtool::sample(app, to_v(c), None, xf, now),
+            (Drag::Pencil | Drag::Brush | Drag::Eraser, Some(_)) if !resp.drag_started() => {
+                // The start took the points up to here. Not only the last one of the frame: the
+                // stroke would have corners.
+                let points = crate::brushtool::frame_points(ui.ctx(), xf);
+                // They share the time since the last one, for the speed of the hand.
+                let (since, count) = (app.brush_clock, points.len().max(1) as f64);
+                for (i, p) in points.into_iter().enumerate() {
+                    match app.drag {
+                        Drag::Pencil => crate::pathtools::pencil_sample(app, p.at, xf),
+                        Drag::Brush => crate::brushtool::sample(app, p, xf, since + (now - since) * (i + 1) as f64 / count),
+                        _ => crate::brushtool::sample(app, crate::brushtool::PenPoint::plain(p.at), xf, now),
+                    }
+                }
+            }
             (Drag::Marquee { cur: m, .. }, Some(c)) => *m = c,
             (Drag::Shape { start, cur: m }, Some(c)) => *m = constrain(app.tool, *start, c, shift),
             _ => {}
@@ -853,7 +872,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
             Tool::Brush if !panning => {
                 // A click paints a dab.
-                crate::brushtool::start(app, to_v(sp), pressure, now);
+                let press = crate::brushtool::press_points(ui.ctx(), xf);
+                crate::brushtool::start(app, &[crate::brushtool::dab_point(to_v(sp), &press)], xf, now);
                 crate::brushtool::commit(app, xf);
             }
             Tool::Eraser if !panning => {

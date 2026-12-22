@@ -41,17 +41,19 @@ impl EraserOptions {
 pub fn start(app: &mut App, p: Vec2) -> Drag {
     app.pen_pressure = None;
     app.brush_samples = vec![(p, None)];
+    app.brush_tilts = vec![None];
     Drag::Eraser
 }
 
 /// Sends the stroke: one command, one undo step.
 pub fn commit(app: &mut App, xf: Xf) {
     let samples = std::mem::take(&mut app.brush_samples);
+    app.brush_tilts.clear();
     if samples.is_empty() {
         return;
     }
     let o = app.eraser;
-    let params = json!({"points": points(&samples), "size": o.size, "shape": shape_key(o.shape), "mode": o.mode.key(), "unit": xf.unit()});
+    let params = json!({"points": points(&samples, &[]), "size": o.size, "shape": shape_key(o.shape), "mode": o.mode.key(), "unit": xf.unit()});
     let undo = app.undo_key();
     // What the stroke passed over and kept (ADR 0093): symbols and drawing objects, which open
     // in place with a double-click so their own lines and fills can be erased.
