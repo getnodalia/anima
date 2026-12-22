@@ -121,7 +121,7 @@ web-time.workspace = true
 sys-locale = "0.3"
 # The Nodalia Design Language (MIT): palette, creator-suite parts, icons and window controls.
 nodalia-typography = { git = "https://github.com/getnodalia/nodalia-design", rev = "b074532239ef2316d963b1cbf36b00eb3a7d4159" }
-nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "8118086a9cbe03eb7e734bbffd306bfcffc118b9", features = ["creator"] }
+nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "3ca4c6a12fd897464c1380b77209543724e4e6da", features = ["creator"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The user guide, bundled for Help › User Guide (ADR 0069). The web build serves it as pages instead.
