@@ -672,7 +672,7 @@ pub fn secondary_window(b: egui::ViewportBuilder) -> egui::ViewportBuilder {
 /// The window, Dock, taskbar and app-switcher icon (`assets/app-icon/`, see its README). macOS gets
 /// the tile on Apple's grid (with its transparent margin); elsewhere the full-bleed tile.
 #[cfg(not(target_arch = "wasm32"))]
-fn app_icon() -> egui::IconData {
+pub fn app_icon() -> egui::IconData {
     #[cfg(target_os = "macos")]
     let png: &[u8] = include_bytes!("../assets/app-icon/anima-macos-512.png");
     #[cfg(not(target_os = "macos"))]

@@ -847,17 +847,18 @@ impl App {
         self.updates.startup();
     }
 
-    pub fn new(cc: &eframe::CreationContext<'_>, session: Session, shot: Option<PathBuf>) -> App {
+    /// The app in the window drawn by `graphics` (`None` on OpenGL).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new(ctx: &egui::Context, graphics: Option<&eframe::egui_wgpu::RenderState>, session: Session, shot: Option<PathBuf>) -> App {
         #[cfg_attr(not(gpu_stage), allow(unused_mut))]
-        let mut app = App::with_context(&cc.egui_ctx, session, shot);
+        let mut app = App::with_context(ctx, session, shot);
         // The GPU stage shares the window's device when it runs on wgpu (ADR 0029).
         #[cfg(gpu_stage)]
-        app.stage_cache.gpu.set_window_device(cc.wgpu_render_state.as_ref());
+        app.stage_cache.gpu.set_window_device(graphics);
         // The driver's errors and the device's loss are written down instead of closing the
         // window (ADR 0092).
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(rs) = cc.wgpu_render_state.as_ref() {
-            crate::gpu_watch::watch(&rs.device, &cc.egui_ctx);
+        if let Some(rs) = graphics {
+            crate::gpu_watch::watch(&rs.device, ctx);
         }
         app
     }

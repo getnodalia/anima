@@ -658,6 +658,19 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                     });
                 });
 
+                section(ui, "prefs_startup", Section::Rule, tr!("Startup"), None, |ui| {
+                    form_row(ui, LW, tr!("Startup"), |ui| {
+                        ui.vertical(|ui| {
+                            crate::theme::checkbox(ui, &mut p.start_screen, text(Type::Body, tr!("Show the start screen")));
+                            // The browser has a loading page of its own.
+                            if cfg!(not(target_arch = "wasm32")) {
+                                crate::theme::checkbox(ui, &mut p.loading_banner, text(Type::Body, tr!("Show the loading banner")));
+                            }
+                            form_note(ui, toggle_indent, text(Type::Caption, tr!("A change takes effect the next time Ánima starts.")));
+                        });
+                    });
+                });
+
                 section(ui, "prefs_files", Section::Rule, tr!("Files"), None, |ui| {
                     form_row(ui, LW, tr!("File dialogs"), |ui| {
                         ui.vertical(|ui| {

@@ -88,6 +88,8 @@ mod shape_dialogs;
 mod shape_envelope;
 mod shape_hints;
 mod sound;
+#[cfg(not(target_arch = "wasm32"))]
+mod splash;
 mod stage;
 mod stage_a11y;
 mod start;
@@ -195,36 +197,51 @@ fn run(
             // A document the system hands over while Ánima is idle wakes it (ADR 0062).
             platform::wake_on_requests(&cc.egui_ctx);
             startup::log_adapter(cc.wgpu_render_state.as_ref());
-            let starting_fresh = file_given.is_none() && shot.is_none();
-            let mut a = app::App::new(cc, session, shot);
-            if let Some(s) = a.shot.as_mut() {
-                s.width = look.shot_width;
-            }
-            if a.shot.is_none() {
-                a.show_update_outcome_on_start();
-                // Linux: the menus go to the desktop's top bar when it has one.
-                #[cfg(target_os = "linux")]
-                {
-                    a.global_menu = global_menu::install(&cc.egui_ctx, &global_menu::items(&a));
+            // A screenshot, a panel asked for and an assistant's run go straight to the editor.
+            let banner = if shot.is_none() && open.is_none() && control.is_none() { splash::banner(&prefs::Prefs::load(), look.theme) } else { None };
+            let graphics = cc.wgpu_render_state.clone();
+            // The window shows the banner at once; the editor is built behind it.
+            let build = move |ctx: &egui::Context, ()| {
+                let starting_fresh = file_given.is_none() && shot.is_none();
+                let mut a = app::App::new(ctx, graphics.as_ref(), session, shot);
+                if let Some(s) = a.shot.as_mut() {
+                    s.width = look.shot_width;
                 }
-            }
-            // No document to open: the start screen, unless it was switched off (ADR 0059).
-            if starting_fresh && a.prefs.start_screen {
-                start::open(&mut a);
-            }
-            a.preview_look(&cc.egui_ctx, look.theme, look.scale);
-            // `--control`: an assistant can edit this window live (ADR 0104).
-            if let Some(port) = control {
-                remote::start(&mut a, &cc.egui_ctx, port);
-            }
-            a.open_panel(open.as_deref());
-            match report {
-                // An imported document says what came across, as opening it from the menu does.
-                Opened::Imported(r) => a.status_ok(tr!("{report} Save to keep it as an Ánima document.", report = r)),
-                Opened::Failed(name, e) => a.status_err(tr!("Could not open {name}: {e}", name = name, e = e)),
-                Opened::Quiet => {}
-            }
-            Ok(Box::new(a))
+                if a.shot.is_none() {
+                    a.show_update_outcome_on_start();
+                    // Linux: the menus go to the desktop's top bar when it has one.
+                    #[cfg(target_os = "linux")]
+                    {
+                        a.global_menu = global_menu::install(ctx, &global_menu::items(&a));
+                    }
+                }
+                // No document to open: the start screen, unless it was switched off (ADR 0059).
+                if starting_fresh && a.prefs.start_screen {
+                    start::open(&mut a);
+                }
+                a.preview_look(ctx, look.theme, look.scale);
+                // `--control`: an assistant can edit this window live (ADR 0104).
+                if let Some(port) = control {
+                    remote::start(&mut a, ctx, port);
+                }
+                a.open_panel(open.as_deref());
+                match report {
+                    // An imported document says what came across, as opening it from the menu does.
+                    Opened::Imported(r) => a.status_ok(tr!("{report} Save to keep it as an Ánima document.", report = r)),
+                    Opened::Failed(name, e) => a.status_err(tr!("Could not open {name}: {e}", name = name, e = e)),
+                    Opened::Quiet => {}
+                }
+                a
+            };
+            // The font scan is what the first text waits for.
+            Ok(Box::new(nodalia_splash::Boot::start(
+                &cc.egui_ctx,
+                banner,
+                |_| {
+                    let _ = anima_engine::text::Fonts::get();
+                },
+                build,
+            )))
         }),
     )
 }
