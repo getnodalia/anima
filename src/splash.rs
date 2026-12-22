@@ -2,7 +2,7 @@
 //! gets ready. The Nodalia apps share it (`nodalia-splash`).
 
 use crate::prefs::Prefs;
-use nodalia_splash::{Colors, Splash};
+use nodalia_splash::{Colors, Splash, preference::STAYS};
 use nodalia_theme::for_egui::color;
 
 const BACKDROP: &[u8] = include_bytes!("../assets/splash/anima.jpg");
@@ -15,7 +15,7 @@ pub fn banner(prefs: &Prefs, theme: Option<crate::theme::Palette>) -> Option<Spl
     if !prefs.loading_banner {
         return None;
     }
-    crate::i18n::set_language(&prefs.language);
+    let language = crate::i18n::set_language(&prefs.language);
     let palette = theme.unwrap_or_else(|| prefs.palette(crate::platform::system_look()));
     let p = if palette == crate::theme::Palette::Light { crate::theme::NL } else { crate::theme::ND };
     let colors = Colors::new(
@@ -32,6 +32,10 @@ pub fn banner(prefs: &Prefs, theme: Option<crate::theme::Palette>) -> Option<Spl
     if icon.width > 0 && icon.height > 0 {
         splash = splash.with_icon_rgba(icon.rgba, icon.width, icon.height);
     }
+    splash = splash.with_home(crate::platform::config_dir(), &["prefs.json"], language);
+    if prefs.loading_banner_stay > 0 && STAYS.contains(&prefs.loading_banner_stay) {
+        splash = splash.with_min_visible(std::time::Duration::from_secs(prefs.loading_banner_stay));
+    }
     Some(splash)
 }
 
@@ -46,5 +50,7 @@ mod tests {
         assert!(banner(&Prefs::default(), None).is_some());
         let off = Prefs::from_json(r#"{"loading_banner": false}"#);
         assert!(banner(&off, None).is_none());
+        assert_eq!(Prefs::default().loading_banner_stay, 0);
+        assert_eq!(Prefs::from_json(r#"{"loading_banner_stay": 3}"#).loading_banner_stay, 3);
     }
 }

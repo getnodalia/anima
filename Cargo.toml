@@ -135,7 +135,7 @@ nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "
 # Documents the file manager opens with Ánima: arguments, the macOS open-documents event and the hand-over to a running window.
 nodalia-open = { git = "https://github.com/getnodalia/nodalia-design", rev = "9f6840e101ee411be1e8e2105f797dbe593b37fe" }
 # The loading banner every Nodalia app opens with (MIT OR Apache-2.0).
-nodalia-splash = { git = "https://github.com/getnodalia/nodalia-design", rev = "a996063857f50d350b2d3acd0d3f9867caa31c02", features = ["glow", "jpeg"] }
+nodalia-splash = { git = "https://github.com/getnodalia/nodalia-design", rev = "b015b4a21a26275705ae4d8d24bdbe20ecb3936d", features = ["glow", "jpeg"] }
 
 eframe = { workspace = true, features = ["links"] }
 rfd.workspace = true
