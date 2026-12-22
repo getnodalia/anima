@@ -616,12 +616,9 @@ fn body(
         let password = focused_block(tm).and_then(|t| t.field.as_ref().map(|f| f.lines == anima_engine::doc::LineType::Password)).unwrap_or(false);
         let purpose = if password { egui::IMEPurpose::Password } else { egui::IMEPurpose::Normal };
         ctx.output_mut(|o| {
-            o.ime = Some(egui::output::IMEOutput {
-                purpose,
-                rect: r,
-                cursor_rect: egui::Rect::from_min_size(r.left_bottom(), egui::vec2(1.0, 1.0)),
-                should_interrupt_composition: false,
-            })
+            let cursor = egui::Rect::from_min_size(r.left_bottom(), egui::vec2(1.0, 1.0));
+            // One context per focus of the movie surface; the generation never needs to change.
+            o.ime = Some(egui::output::IMEOutput::new(resp.id, 1, purpose, r, cursor))
         });
     }
     // ---- time: the document's frame rate, kept by the sound while it plays ----
