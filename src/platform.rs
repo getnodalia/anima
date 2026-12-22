@@ -643,8 +643,8 @@ pub fn plugins_dir() -> Option<PathBuf> {
 /// Linux desktop entry, AppStream and MIME package names and the macOS bundle id.
 pub const APP_ID: &str = "dev.danielmiguelt.Anima";
 
-/// Main-window chrome. Keep the native title bar on macOS so it cannot cover the egui menu row.
-/// Windows and Linux use their native frames too.
+/// Main-window chrome. macOS runs the content under a transparent title bar, so the app's top bar
+/// holds the traffic lights; Windows and Linux use their native frames.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn viewport(b: egui::ViewportBuilder) -> egui::ViewportBuilder {
     // The Wayland app_id / X11 class: docks match it to the installed desktop entry
@@ -652,12 +652,12 @@ pub fn viewport(b: egui::ViewportBuilder) -> egui::ViewportBuilder {
     chrome(OS, b.with_app_id(APP_ID).with_icon(app_icon()))
 }
 
-/// The window chrome for `os`. The egui menu row is ordinary window content, below the native
-/// title bar on macOS. Full-size content view put that row behind the title bar on real Macs
-/// (#187), so use the standard frame until we can position the native traffic lights explicitly.
+/// The window chrome for `os`. On macOS the title bar is transparent over the top bar, which
+/// leaves [`menu_inset`] free for the traffic lights: a full-size content view without that left
+/// the menu row behind them (#187).
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-fn chrome(_os: Os, b: egui::ViewportBuilder) -> egui::ViewportBuilder {
-    b
+fn chrome(os: Os, b: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    if os == Os::Mac { b.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false) } else { b }
 }
 
 /// Another window of the app (Test Movie, ADR 0062): the same app id, so docks and taskbars group
@@ -686,10 +686,13 @@ pub fn nodalia_controls(choice: crate::prefs::WindowControls) -> bool {
     OS == Os::Linux && choice == crate::prefs::WindowControls::Nodalia
 }
 
-/// Space left of the menu row for the macOS traffic-light buttons.
+/// Space left of the top bar's content for the macOS traffic-light buttons.
 pub fn menu_inset() -> f32 {
-    0.0
+    if OS == Os::Mac { nodalia_theme::titlebar::MAC_LIGHTS } else { 0.0 }
 }
+
+/// The left edge of the macOS close button, in a bar taller than AppKit's own title bar.
+pub const MAC_LIGHTS_LEFT: f32 = 14.0;
 
 // ----- more than one window (ADR 0062) ---------------------------------------------------------
 
@@ -1118,15 +1121,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_mac_menu_row_is_never_under_an_opaque_title_bar() {
-        // #187: real Macs drew the native title bar over the egui menu row. Keep the standard
-        // frame so that content starts below it instead of depending on title-bar transparency.
+    fn the_mac_window_runs_under_a_transparent_title_bar() {
+        // #187: an opaque title bar over the content would hide the menu row.
         let mac = chrome(Os::Mac, egui::ViewportBuilder::default());
-        assert_eq!(mac.fullsize_content_view, None);
-        assert_eq!(mac.titlebar_shown, None);
-        assert_eq!(mac.title_shown, None);
+        assert_eq!((mac.fullsize_content_view, mac.titlebar_shown, mac.title_shown), (Some(true), Some(false), Some(false)));
         assert_eq!(chrome(Os::Windows, egui::ViewportBuilder::default()).fullsize_content_view, None, "native frame");
-        assert_eq!(menu_inset(), 0.0);
+        assert_eq!(menu_inset(), if OS == Os::Mac { nodalia_theme::titlebar::MAC_LIGHTS } else { 0.0 });
     }
 
     #[test]

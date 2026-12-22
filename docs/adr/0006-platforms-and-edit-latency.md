@@ -32,7 +32,7 @@ The policy is one shell with platform decisions isolated in one module, rather t
 |---|---|---|---|
 | Shortcuts | `Ctrl` in the registry = **⌘**; labels use Apple order and glyphs (⇧⌘S), or "Shift+Cmd+S" when the font lacks them (checked at runtime) | Ctrl labels | Ctrl labels |
 | Application menu | **Ánima** menu: About, Settings… (⌘,), Quit (⌘Q) | File › Exit (Ctrl+Q), Edit › Preferences… (Ctrl+U) | as Windows |
-| Window chrome | Native title bar; the egui menu row sits below it (full-size content view hid the row on real Macs: #187) | Native frame | Native frame (X11 or Wayland chosen by winit; app id `anima` for window rules and docks) |
+| Window chrome | Transparent title bar over the top bar, which keeps room for the traffic lights (without that room a full-size content view hid the row: #187) | Native frame | Native frame (X11 or Wayland chosen by winit; app id `anima` for window rules and docks) |
 | File dialogs | Native panels (rfd) | Common dialogs (rfd) | **XDG desktop portal** (rfd). A Preferences switch falls back to a built-in path field on desktops without a portal |
 | GPU backend | wgpu → Metal | wgpu → DX12/Vulkan | wgpu → Vulkan; **automatic retry with OpenGL** (glow) if wgpu cannot start (VMs, old GPUs, missing drivers); `--renderer gl` / `ANIMA_RENDERER` to force |
 | Settings folder | ~/Library/Application Support/Ánima | %APPDATA%\Ánima | $XDG_CONFIG_HOME/anima |
