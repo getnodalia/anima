@@ -194,6 +194,8 @@ pub struct Prefs {
     pub recent: anima_engine::cmds_recent::RecentFiles,
     /// Show the start screen when Ánima starts without a document to open (ADR 0059).
     pub start_screen: bool,
+    /// Show the loading banner while the window gets ready.
+    pub loading_banner: bool,
     /// Brushes of your own (ADR 0068), for the Brush and the Paint Brush.
     #[serde(deserialize_with = "lenient_brushes")]
     pub brushes: anima_engine::brush_library::BrushLibrary,
@@ -305,6 +307,7 @@ impl Default for Prefs {
             publish_presets: Default::default(),
             recent: Default::default(),
             start_screen: true,
+            loading_banner: true,
             brushes: Default::default(),
             brush_tool: None,
             paint_brush_tool: None,

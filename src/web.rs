@@ -94,7 +94,7 @@ async fn run() -> Result<(), String> {
             eframe::WebOptions::default(),
             Box::new(move |cc| {
                 CTX.with(|c| *c.borrow_mut() = Some(cc.egui_ctx.clone()));
-                let mut app = crate::app::App::new(cc, session, None);
+                let mut app = crate::app::App::with_context(&cc.egui_ctx, session, None);
                 // The start screen, unless it was switched off (ADR 0059).
                 if app.prefs.start_screen {
                     crate::start::open(&mut app);
