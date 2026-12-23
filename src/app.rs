@@ -625,7 +625,11 @@ pub struct App {
     /// A filter preset being named in Properties (ADR 0091).
     pub filter_naming: crate::panels::FilterNaming,
     pub brush_samples: Vec<(anima_engine::geom::Vec2, Option<f32>)>,
+    /// The pen's tilt at each of them.
+    pub brush_tilts: Vec<Option<anima_engine::geom::brush::Tilt>>,
     pub pen_pressure: Option<f32>,
+    /// The tool to go back to when the eraser end of the pen leaves.
+    pub tool_before_eraser: Option<Tool>,
     /// Whether a pointer event has carried a pen's tilt this session (ADR 0093). Until one has,
     /// the brushes' Tilt options stay hidden: they would do nothing.
     pub pen_tilt_seen: bool,
@@ -959,7 +963,9 @@ impl App {
             brush_lib: crate::brush_panel::BrushLibraryView::default(),
             filter_naming: Default::default(),
             brush_samples: Vec::new(),
+            brush_tilts: Vec::new(),
             pen_pressure: None,
+            tool_before_eraser: None,
             pen_tilt_seen: false,
             eraser: crate::erasertool::EraserOptions::default(),
             bucket_gap: GapSize::default(),

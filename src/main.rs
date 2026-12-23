@@ -519,6 +519,8 @@ mod layer_ui_tests;
 #[cfg(test)]
 mod packaging_tests;
 #[cfg(test)]
+mod pen_ui_tests;
+#[cfg(test)]
 mod retime_ui_tests;
 #[cfg(test)]
 mod rulers_tests;
