@@ -122,6 +122,8 @@ sys-locale = "0.3"
 # The Nodalia Design Language (MIT): palette, creator-suite parts, icons and window controls.
 nodalia-typography = { git = "https://github.com/getnodalia/nodalia-design", rev = "b074532239ef2316d963b1cbf36b00eb3a7d4159" }
 nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "a25f7f9edb27f7e225ecc45720d1e64d7ec59b67", features = ["creator"] }
+# The shared title bar reads WANTED on every target, including WebAssembly.
+nodalia-caption = { git = "https://github.com/getnodalia/nodalia-design", rev = "e862fd8e6151bde3903a45d0f659fd0087652011" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The user guide, bundled for Help › User Guide (ADR 0069). The web build serves it as pages instead.
@@ -133,7 +135,6 @@ anima-cli = { path = "crates/cli" }
 # Ánima draws its own with the egui it already uses.
 nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "ab812bf438e0b089d6bf0ef39e7925a4dc9f7b00" }
 # Documents the file manager opens with Ánima: arguments, the macOS open-documents event and the hand-over to a running window.
-nodalia-caption = { git = "https://github.com/getnodalia/nodalia-design", rev = "e862fd8e6151bde3903a45d0f659fd0087652011" }
 nodalia-open = { git = "https://github.com/getnodalia/nodalia-design", rev = "9f6840e101ee411be1e8e2105f797dbe593b37fe" }
 # The loading banner every Nodalia app opens with (MIT OR Apache-2.0).
 nodalia-splash = { git = "https://github.com/getnodalia/nodalia-design", rev = "a996063857f50d350b2d3acd0d3f9867caa31c02", features = ["glow", "jpeg"] }
