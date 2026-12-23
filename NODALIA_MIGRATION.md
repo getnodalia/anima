@@ -38,7 +38,8 @@ Nodalia icon family, `assets/app-icon/`), Nodalia's violet accent and a Nodalia 
   Reset, Save and Manage).
 - **Window.** On Linux the window has no system title bar: the top bar drags it and NDL's round
   controls sit at its end (`src/titlebar.rs`), switchable to the desktop's own in Preferences ▸
-  Window controls. macOS and Windows keep their native controls; on macOS the content runs under a
+  Window controls. macOS keeps its native controls, and Windows gets Windows-style buttons in the app's own
+  bar (`nodalia-caption`); on macOS the content runs under a
   transparent title bar and the traffic lights sit centred at the start of the top bar.
 - **Home** is `creator::home`: New file, Open, Home, User guide and the website in the rail;
   presets, the sample, recent files and templates in the body.

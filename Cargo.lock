@@ -242,6 +242,7 @@ dependencies = [
  "egui",
  "fontdb",
  "js-sys",
+ "nodalia-caption",
  "nodalia-global-menu",
  "nodalia-open",
  "nodalia-splash",
@@ -2806,6 +2807,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nodalia-caption"
+version = "0.1.0-alpha.1"
+source = "git+https://github.com/getnodalia/nodalia-design?rev=e862fd8e6151bde3903a45d0f659fd0087652011#e862fd8e6151bde3903a45d0f659fd0087652011"
+dependencies = [
+ "egui",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "nodalia-codepage"
 version = "0.1.0"
 source = "git+https://github.com/getnodalia/foundation?rev=7d584fd1c6d974f2728edf467a9582f923c1cf13#7d584fd1c6d974f2728edf467a9582f923c1cf13"
@@ -2982,7 +2992,7 @@ dependencies = [
 [[package]]
 name = "nodalia-theme"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/getnodalia/nodalia-design?rev=3ca4c6a12fd897464c1380b77209543724e4e6da#3ca4c6a12fd897464c1380b77209543724e4e6da"
+source = "git+https://github.com/getnodalia/nodalia-design?rev=45c9df5de2edf7a03a1d29723589c0b3a5e12562#45c9df5de2edf7a03a1d29723589c0b3a5e12562"
 dependencies = [
  "egui",
 ]
