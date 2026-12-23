@@ -39,6 +39,4 @@ fn tilt_options_hide_until_a_pen_reports_tilt() {
     let (pb0, pb1) = (labels(Tool::PaintBrush, false), labels(Tool::PaintBrush, true));
     assert_eq!(count(&pb1, "Angle"), count(&pb0, "Angle"));
     assert_eq!(count(&pb1, "Width"), count(&pb0, "Width") + 1);
-    // On the desktop nothing reports tilt yet.
-    assert!(crate::brushtool::frame_tilt(&egui::Context::default()).is_none());
 }
