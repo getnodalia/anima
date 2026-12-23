@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "anima"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-audio",
  "anima-cli",
@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "anima-actions"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -273,14 +273,14 @@ dependencies = [
 
 [[package]]
 name = "anima-audio"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "nodalia-audio",
 ]
 
 [[package]]
 name = "anima-cli"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-engine",
@@ -294,7 +294,7 @@ dependencies = [
 
 [[package]]
 name = "anima-doc"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-actions",
  "anima-audio",
@@ -308,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "anima-engine"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "anima-geom"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "i_overlay",
  "serde",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "anima-gpu"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -360,7 +360,7 @@ dependencies = [
 
 [[package]]
 name = "anima-guide"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "nodalia-html",
  "pulldown-cmark",
@@ -369,7 +369,7 @@ dependencies = [
 
 [[package]]
 name = "anima-plugins"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "anima-render"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "anima-svg"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "anima-text"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-geom",
  "fontdb",
@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "anima-xfl"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -432,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "anima-xml"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "nodalia-xfl",
  "nodalia-xml 0.1.0 (git+https://github.com/getnodalia/foundation?rev=0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4)",
