@@ -41,6 +41,10 @@ was copied: no code, presets, textures or brushes.
    roundness is a lower bound on the stage distance with the same zero level, which is all the
    tracing needs. Cells are scaled by the roundness, so a thin nib is still resolved.
 
+   *Update, 2026-12-22: the gap is closed.* Nodalia UI 0.3.0 reads pens on Windows, macOS, X11,
+   Wayland and the web, so `brushtool` takes every point's pressure and tilt from
+   `InputState::pointer_path`. What follows is how it stood when this was decided.
+
    *The platform gap.* winit 0.30 reports tilt only on iOS (`Force::Calibrated`'s
    `altitude_angle`), and egui 0.36's touch events carry only `force`. No desktop system passes
    a pen's tilt to the shell yet. The model, the point format and the command params are ready,

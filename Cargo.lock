@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "anima"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-audio",
  "anima-cli",
@@ -264,7 +264,7 @@ dependencies = [
 
 [[package]]
 name = "anima-actions"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -272,14 +272,14 @@ dependencies = [
 
 [[package]]
 name = "anima-audio"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "nodalia-audio",
 ]
 
 [[package]]
 name = "anima-cli"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-engine",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "anima-doc"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-actions",
  "anima-audio",
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "anima-engine"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "anima-geom"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "i_overlay",
  "serde",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "anima-gpu"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "anima-guide"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "nodalia-html",
  "pulldown-cmark",
@@ -368,7 +368,7 @@ dependencies = [
 
 [[package]]
 name = "anima-plugins"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -379,7 +379,7 @@ dependencies = [
 
 [[package]]
 name = "anima-render"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "anima-svg"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -405,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "anima-text"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-geom",
  "fontdb",
@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "anima-xfl"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "anima-doc",
  "anima-geom",
@@ -431,7 +431,7 @@ dependencies = [
 
 [[package]]
 name = "anima-xml"
-version = "0.5.0"
+version = "0.7.0"
 dependencies = [
  "nodalia-xfl",
  "nodalia-xml 0.1.0 (git+https://github.com/getnodalia/foundation?rev=0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4)",
@@ -1379,7 +1379,7 @@ dependencies = [
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "bytemuck",
  "emath",
@@ -1388,7 +1388,7 @@ dependencies = [
 [[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1424,7 +1424,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "accesskit",
  "ahash",
@@ -1443,7 +1443,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1462,7 +1462,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -1485,7 +1485,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "bytemuck",
  "egui",
@@ -1504,7 +1504,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "bytemuck",
 ]
@@ -1553,7 +1553,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1579,7 +1579,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/getnodalia/nodalia-ui?rev=3d30ea12fb3d5168fb85093ca5ebc742848f526a#3d30ea12fb3d5168fb85093ca5ebc742848f526a"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 
 [[package]]
 name = "equator"
@@ -6108,7 +6108,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 [[package]]
 name = "winit"
 version = "0.30.13"
-source = "git+https://github.com/getnodalia/foundation?rev=a517b3846ee8457d84ee4975110bfda6797c44dc#a517b3846ee8457d84ee4975110bfda6797c44dc"
+source = "git+https://github.com/getnodalia/nodalia-ui?rev=385be78aa19234b17c4528a0d0a690377fe1c32c#385be78aa19234b17c4528a0d0a690377fe1c32c"
 dependencies = [
  "ahash",
  "android-activity",
@@ -6145,6 +6145,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "wayland-backend",
  "wayland-client",
+ "wayland-cursor",
  "wayland-protocols",
  "wayland-protocols-plasma",
  "web-sys",

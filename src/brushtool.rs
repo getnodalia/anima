@@ -10,10 +10,10 @@ use crate::pathtools::Xf;
 use crate::theme::{T, to_color32};
 use anima_engine::brush_library::{BrushPreset, Shape};
 use anima_engine::cmds_brush::PaintMode;
-use anima_engine::geom::brush::{TipShape, size_factor};
+use anima_engine::geom::brush::{Tilt, TipShape, size_factor};
 use anima_engine::geom::pressure::PressureCurve;
 use anima_engine::geom::{Affine, Vec2};
-use egui::{Pos2, Stroke};
+use egui::{PointerButton, PointerPathKind, Pos2, Stroke};
 use serde_json::json;
 
 /// The tool options (view state, as in Animate: they are the tool's, not the document's).
@@ -242,40 +242,95 @@ pub fn resize(app: &mut App, larger: bool) {
     }
 }
 
-/// The pen's pressure this frame, when a tablet reports it (egui gives it with touch events).
-pub fn frame_pressure(ctx: &egui::Context) -> Option<f32> {
+/// A point of a stroke: where on the stage, the pen's pressure and its tilt when it has them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PenPoint {
+    pub at: Vec2,
+    pub pressure: Option<f32>,
+    pub tilt: Option<Tilt>,
+}
+
+impl PenPoint {
+    /// A point of a mouse, or of a tool that takes only the place.
+    pub fn plain(at: Vec2) -> Self {
+        PenPoint { at, pressure: None, tilt: None }
+    }
+
+    pub fn new(point: &egui::PointerPathPoint, xf: Xf) -> Self {
+        let tilt = point.pen.and_then(|pen| pen.altitude_azimuth()).map(|(altitude, azimuth)| Tilt { altitude, azimuth });
+        PenPoint { at: xf.to_stage(point.pos), pressure: point.pressure(), tilt }
+    }
+}
+
+/// The points of the stroke since the press: it starts with these, as a press is only known to be
+/// a drag some points later.
+pub fn press_points(ctx: &egui::Context, xf: Xf) -> Vec<PenPoint> {
     ctx.input(|i| {
-        i.raw.events.iter().rev().find_map(|e| match e {
-            egui::Event::Touch { force: Some(f), .. } if f.is_finite() => Some(f.clamp(0.0, 1.0)),
-            _ => None,
-        })
+        let path = i.pointer_press_path().iter();
+        path.filter(|p| !matches!(p.kind, PointerPathKind::Released(_))).map(|p| PenPoint::new(p, xf)).collect()
     })
 }
 
-/// The pen's tilt this frame, when the toolkit reports it (ADR 0093). egui 0.36's pointer and
-/// touch events carry only pressure, and winit 0.30 reports tilt only on iOS, so on the desktop
-/// this is `None` until they carry it. When it isn't, the Tilt options appear (see
+/// Every point of the drag in this frame, in order (a tablet reports several), up to its release.
+/// The release itself has no pressure left and adds nothing.
+pub fn frame_points(ctx: &egui::Context, xf: Xf) -> Vec<PenPoint> {
+    ctx.input(|i| {
+        let path = i.pointer_path().into_iter();
+        path.take_while(|p| p.kind != PointerPathKind::Released(PointerButton::Primary)).map(|p| PenPoint::new(&p, xf)).collect()
+    })
+}
+
+/// How a click dabs: the hardest the pen pressed.
+pub fn dab_point(at: Vec2, press: &[PenPoint]) -> PenPoint {
+    let hardest = press.iter().filter(|p| p.pressure.is_some()).max_by(|a, b| a.pressure.unwrap_or(0.0).total_cmp(&b.pressure.unwrap_or(0.0)));
+    hardest.map_or(PenPoint::plain(at), |p| PenPoint { at, ..*p })
+}
+
+/// The eraser end of a pen takes the Eraser while it is near the tablet, and gives the tool in
+/// hand back when the pen turns round or leaves.
+pub fn follow_pen_end(app: &mut App, ctx: &egui::Context) {
+    if app.drag != Drag::None || ctx.input(|i| i.pointer.any_down()) {
+        return;
+    }
+    let eraser = ctx.input(|i| i.pen().is_some_and(|pen| pen.tool == egui::PenTool::Eraser));
+    if eraser {
+        if app.tool != Tool::Eraser && app.tool_before_eraser.is_none() {
+            app.tool_before_eraser = Some(app.tool);
+            app.tool = Tool::Eraser;
+        }
+    } else if let Some(tool) = app.tool_before_eraser.take()
+        // Another tool picked with the eraser end stays.
+        && app.tool == Tool::Eraser
+    {
+        app.tool = tool;
+    }
+}
+
+/// The pen's tilt now, when it reports one (ADR 0093). When it does, the Tilt options appear (see
 /// [`App::pen_tilt_seen`]).
-pub fn frame_tilt(ctx: &egui::Context) -> Option<anima_engine::geom::brush::Tilt> {
-    // No egui event carries a tilt yet; this is where it is read once one does.
-    let _ = ctx;
-    None
+pub fn frame_tilt(ctx: &egui::Context) -> Option<Tilt> {
+    let (altitude, azimuth) = ctx.input(|i| i.pen()).and_then(|pen| pen.altitude_azimuth())?;
+    Some(Tilt { altitude, azimuth })
 }
 
 /// Notes a tilt reported this frame, so the Tilt options show from then on.
-pub fn note_tilt(app: &mut App, tilt: Option<anima_engine::geom::brush::Tilt>) {
+pub fn note_tilt(app: &mut App, tilt: Option<Tilt>) {
     if tilt.is_some() {
         app.pen_tilt_seen = true;
     }
 }
 
-/// Starts a stroke at stage point `p` at time `now` (seconds). A mouse paints at full
+/// Starts a stroke with the points since the press, at time `now` (seconds). A mouse paints at full
 /// pressure, or from half pressure when its speed stands in for it.
-pub fn start(app: &mut App, p: Vec2, pressure: Option<f32>, now: f64) -> Drag {
-    let pressure = pressure.or_else(|| options(app).velocity.then_some(VELOCITY_START));
-    app.pen_pressure = pressure;
+pub fn start(app: &mut App, points: &[PenPoint], xf: Xf, now: f64) -> Drag {
+    let first = points.first().and_then(|p| p.pressure).or_else(|| options(app).velocity.then_some(VELOCITY_START));
+    app.pen_pressure = first;
     app.brush_clock = now;
-    app.brush_samples = vec![(p, pressure)];
+    app.brush_samples = points.first().map(|p| (p.at, first)).into_iter().collect();
+    app.brush_tilts = points.first().map(|p| p.tilt).into_iter().collect();
+    for p in points.iter().skip(1) {
+        sample(app, *p, xf, now);
+    }
     Drag::Brush
 }
 
@@ -296,10 +351,16 @@ pub fn velocity_pressure(prev: f32, distance_pts: f32, dt: f32) -> f32 {
     prev + (target - prev) * 0.3
 }
 
-/// The stroke's samples as command points (with pressure when a pen gave any).
-pub fn points(samples: &[(Vec2, Option<f32>)]) -> Vec<serde_json::Value> {
+/// The stroke's samples as command points (with pressure when a pen gave any, and with its tilt
+/// where `tilts` has one).
+pub fn points(samples: &[(Vec2, Option<f32>)], tilts: &[Option<Tilt>]) -> Vec<serde_json::Value> {
     let pen = samples.iter().any(|(_, p)| p.is_some());
-    samples.iter().map(|(v, p)| if pen { json!([v.x, v.y, p.unwrap_or(1.0)]) } else { json!([v.x, v.y]) }).collect()
+    let point = |(i, (v, p)): (usize, &(Vec2, Option<f32>))| match tilts.get(i).copied().flatten() {
+        Some(t) => json!([v.x, v.y, p.unwrap_or(1.0), t.altitude, t.azimuth]),
+        None if pen => json!([v.x, v.y, p.unwrap_or(1.0)]),
+        None => json!([v.x, v.y]),
+    };
+    samples.iter().enumerate().map(point).collect()
 }
 
 /// A tip shape's name in commands.
@@ -312,7 +373,8 @@ pub fn shape_key(s: TipShape) -> &'static str {
 
 /// Adds a sample at time `now` (closer than half a screen point adds nothing unless the
 /// pressure moved).
-pub fn sample(app: &mut App, p: Vec2, pressure: Option<f32>, xf: Xf, now: f64) {
+pub fn sample(app: &mut App, point: PenPoint, xf: Xf, now: f64) {
+    let PenPoint { at: p, pressure, tilt } = point;
     if pressure.is_some() {
         app.pen_pressure = pressure;
     } else if options(app).velocity
@@ -330,16 +392,18 @@ pub fn sample(app: &mut App, p: Vec2, pressure: Option<f32>, xf: Xf, now: f64) {
     let far = app.brush_samples.last().is_none_or(|(l, lp)| l.distance(p) * xf.zoom >= 0.5 || (pr.unwrap_or(1.0) - lp.unwrap_or(1.0)).abs() > 0.05);
     if far && app.brush_samples.len() < anima_engine::geom::brush::MAX_SAMPLES {
         app.brush_samples.push((p, pr));
+        app.brush_tilts.push(tilt);
     }
 }
 
 /// Sends the stroke (one command, one undo step). Smoothing and accuracy follow the screen.
 pub fn commit(app: &mut App, xf: Xf) {
     let samples = std::mem::take(&mut app.brush_samples);
+    let tilts = std::mem::take(&mut app.brush_tilts);
     if samples.is_empty() {
         return;
     }
-    let points = points(&samples);
+    let points = points(&samples, &tilts);
     let o = *options(app);
     let as_stroke = app.tool == Tool::PaintBrush;
     let mut params = o.preset("").params();
