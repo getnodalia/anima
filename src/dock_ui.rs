@@ -475,16 +475,19 @@ fn grip(ui: &mut egui::Ui, r: Rect, across: bool, at: Where, layout: &Layout, ac
 }
 
 /// One dock: its groups top to bottom (left and right) or side by side (top and bottom), with
-/// a line between each two to drag.
+/// a gap between each two to drag.
 fn zone_ui(app: &mut App, ui: &mut egui::Ui, side: Side, groups: &[Group], layout: &Layout, acts: &mut Vec<Act>) {
     let area = ui.max_rect();
     ui.allocate_rect(area, Sense::hover());
     let n = groups.len();
     let along = |r: Rect| if side.stacks() { r.height() } else { r.width() };
     let heads = if side.stacks() { n as f32 * BAND_H } else { 0.0 };
-    let free = (along(area) - heads).max(0.0);
+    // Each group is an island of its own: they stand apart as the docks and the stage do.
+    let gap = theme::ISLAND_GAP;
+    let free = (along(area) - heads - n.saturating_sub(1) as f32 * gap).max(0.0);
     let sum = groups.iter().filter(|g| !g.folded || !side.stacks()).map(|g| g.share).sum::<f32>().max(1e-3);
     let mut bodies = Vec::with_capacity(n);
+    let mut islands = Vec::with_capacity(n);
     let mut at = if side.stacks() { area.top() } else { area.left() };
     for (i, g) in groups.iter().enumerate() {
         let folded = g.folded && side.stacks();
@@ -495,22 +498,24 @@ fn zone_ui(app: &mut App, ui: &mut egui::Ui, side: Side, groups: &[Group], layou
         } else {
             Rect::from_min_size(pos2(at, area.top()), vec2(len, area.height()))
         };
-        at += len;
+        at += len + gap;
         bodies.push(body);
+        islands.push(rect);
         let next = groups.get(i + 1).and_then(|g| g.tabs.first().copied());
         group_ui(app, ui, side, g, rect, next, i == 0, layout, acts);
     }
-    // The lines between groups: drag to share the dock out differently.
+    separate(ui, side, &islands);
+    // The gaps between groups: drag to share the dock out differently.
     for i in 0..n.saturating_sub(1) {
         let (Some(a), Some(b)) = (groups.get(i), groups.get(i + 1)) else { continue };
         if side.stacks() && (a.folded || b.folded) {
             continue;
         }
-        let edge = bodies.iter().take(i + 1).sum::<f32>() + if side.stacks() { (i + 1) as f32 * BAND_H } else { 0.0 };
+        let edge = bodies.iter().take(i + 1).sum::<f32>() + if side.stacks() { (i + 1) as f32 * BAND_H } else { 0.0 } + (i as f32 + 0.5) * gap;
         let grab = if side.stacks() {
-            Rect::from_center_size(pos2(area.center().x, area.top() + edge), vec2(area.width(), 6.0))
+            Rect::from_center_size(pos2(area.center().x, area.top() + edge), vec2(area.width(), gap))
         } else {
-            Rect::from_center_size(pos2(area.left() + edge, area.center().y), vec2(6.0, area.height()))
+            Rect::from_center_size(pos2(area.left() + edge, area.center().y), vec2(gap, area.height()))
         };
         let id = Id::unique(("dock_split", side, i));
         let resp = ui.interact(grab, id, Sense::drag());
@@ -542,6 +547,23 @@ fn zone_ui(app: &mut App, ui: &mut egui::Ui, side: Side, groups: &[Group], layou
             }
             acts.push(Act::Shares(side, shares));
         }
+    }
+}
+
+/// Paints the window's colour between the groups drawn at `islands` and rounds their corners.
+fn separate(ui: &egui::Ui, side: Side, islands: &[Rect]) {
+    let half = theme::ISLAND_GAP / 2.0;
+    for pair in islands.windows(2) {
+        let &[a, b] = pair else { continue };
+        let between = if side.stacks() {
+            Rect::from_min_max(pos2(a.left(), a.bottom()), pos2(a.right(), b.top()))
+        } else {
+            Rect::from_min_max(pos2(a.right(), a.top()), pos2(b.left(), a.bottom()))
+        };
+        ui.painter().rect_filled(between, theme::SQUARE, T.chrome);
+    }
+    for island in islands {
+        theme::round_island(ui.painter(), island.expand(half));
     }
 }
 
@@ -579,10 +601,6 @@ fn group_ui(
         ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)).id_salt(("dock_body", shown.id())));
     child.set_clip_rect(body.intersect(ui.clip_rect()));
     panel_body(app, &mut child, shown);
-    // Groups side by side are parted by a line.
-    if !side.stacks() && rect.left() > ui.max_rect().left() + 1.0 {
-        ui.painter().vline(rect.left(), rect.y_range(), Stroke::new(1.0, T.border));
-    }
 }
 
 /// A side dock's group header: a band (fold chevron, the tabs, collapsing the dock to icons
@@ -592,9 +610,7 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
     let at = Where::Docked { side, folded: g.folded, tabs: g.tabs.len() };
     let p = ui.painter().clone();
     p.rect_filled(rect, theme::SQUARE, T.panel_alt);
-    p.line_segment([rect.left_top(), rect.right_top()], Stroke::new(1.0, T.border));
     p.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, T.border));
-    p.rect_filled(Rect::from_min_size(rect.left_top() + vec2(0.0, 1.0), vec2(3.0, rect.height() - 1.0)), theme::SQUARE, T.accent);
     // Fold: the group keeps only its header, giving the others its room.
     let chevron = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(22.0, 22.0));
     let resp = ui.interact(chevron, Id::unique(("dock_fold", shown.id())), Sense::click());
@@ -1592,6 +1608,22 @@ mod tests {
             sides,
             vec![Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Bottom)]
         );
+    }
+
+    /// Every group of a side dock is an island: neighbours stand apart by the window's gap, and
+    /// the last one still ends where the dock does.
+    #[test]
+    fn stacked_groups_stand_apart_like_islands() {
+        let (mut app, ctx) = app();
+        settle(&ctx, &mut app);
+        let rects: Vec<Rect> = app.dock_view.drawn.iter().filter(|d| d.over == Over::Group(Side::Right)).map(|d| d.rect).collect();
+        assert_eq!(rects.len(), 4);
+        for pair in rects.windows(2) {
+            let gap = pair[1].top() - pair[0].bottom();
+            assert!((gap - theme::ISLAND_GAP).abs() < 0.01, "{gap}");
+        }
+        let stage = app.dock_view.stage.expect("the stage is drawn");
+        assert!(rects[3].bottom() >= stage.bottom() - theme::ISLAND_GAP, "{rects:?} {stage:?}");
     }
 
     #[test]
