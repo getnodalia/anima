@@ -164,9 +164,10 @@ when you close Ánima, each tool its own.
 
 **Tilt.** Brushes can follow a pen's tilt: the tip turns with the way the pen leans (so a flat
 nib follows your hand), and paints wider as it leans, up to twice as wide lying flat. A mouse
-is never affected. Windows, macOS and Linux don't pass a pen's tilt on to Ánima yet, so the
-**Tilt** options (**Angle** and **Width**; the Paint Brush has **Width**) stay hidden in
-Properties. They appear by themselves as soon as a pen reports its tilt. Meanwhile scripts and
+is never affected. The
+**Tilt** options (**Angle** and **Width**; the Paint Brush has **Width**) appear in Properties
+as soon as a pen reports its tilt. Turn the pen round and its **eraser end** takes the Eraser;
+turn it back and the tool in hand returns. Scripts and
 assistants can paint with tilt: `draw.brush` takes points as `[x, y, pressure, altitude,
 azimuth]` and `tilt_angle` and `tilt_width` (see [Working headless](working-headless.md)). The
 **Charcoal** brush follows tilt when there is any.
@@ -651,7 +652,6 @@ Not in Ánima yet: gradient and bitmap strokes; a transformation point that a gr
 or a drawing object keeps after it is deselected, the transformation point of instances in
 Animate files, and transformation points and origins with Edit Multiple Frames; picking a colour
 from outside the Ánima window; previews in the Expand Fill and Soften Fill Edges dialogs; swatch folders, bitmap swatches and the
-swatches inside Animate files; moving the Envelope's handles from the keyboard; reading a
-pen's tilt on Windows, macOS and Linux (the brushes' tilt settings are ready for it); bitmap
+swatches inside Animate files; moving the Envelope's handles from the keyboard; bitmap
 and art brushes; and Animate's ragged, stipple and hatched line styles (drawn
 solid when you open an Animate file).
