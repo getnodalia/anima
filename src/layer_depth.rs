@@ -10,7 +10,8 @@ use crate::app::App;
 use crate::theme::{T, TARGET, Type, text, to_color32};
 use anima_engine::doc::camera::{FOCAL, MAX_DEPTH, MIN_DEPTH, parallax};
 use anima_engine::doc::{Layer, LayerKind};
-use egui::{Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{Sense, Stroke, vec2};
+use nodalia_theme::slider::Capsule;
 use serde_json::json;
 
 /// Whether a layer of this kind has a depth (the camera, folders and guides don't).
@@ -146,18 +147,10 @@ fn layer_row(app: &mut App, ui: &mut egui::Ui, layer: &Layer, frame: u32) {
     ui.horizontal(|ui| {
         ui.add_space(14.0);
         let width = (ui.available_width() - 4.0).max(48.0);
-        let (track, resp) = ui.allocate_exact_size(vec2(width, TARGET * 0.6), Sense::click_and_drag());
-        let p = ui.painter();
-        let y = track.center().y;
-        p.line_segment([pos2(track.left(), y), pos2(track.right(), y)], Stroke::new(2.0, T.border));
-        // The stage plane, marked.
-        let x0 = track.left() + track_pos(0.0) * track.width();
-        p.line_segment([pos2(x0, y - 5.0), pos2(x0, y + 5.0)], Stroke::new(1.0, T.text_faint));
-        let hx = track.left() + track_pos(depth) * track.width();
-        let hot = resp.hovered() || resp.dragged();
-        let handle = egui::Rect::from_center_size(pos2(hx, y), vec2(8.0, track.height() * 0.8));
-        let fill = if layer.attached { T.text_faint } else { to_color32(layer.color) };
-        p.rect(handle, 2.0, fill, Stroke::new(if hot { 1.5 } else { 1.0 }, if hot { T.icon_hot } else { T.border }), StrokeKind::Inside);
+        let (row, resp) = ui.allocate_exact_size(vec2(width, TARGET * 0.8), Sense::click_and_drag());
+        let track = row.shrink2(vec2(Capsule::overhang(row.height()), 0.0));
+        // The bar starts on the stage plane.
+        Capsule::new(track, track_pos(depth)).from(track_pos(0.0)).height(row.height()).paint(ui, &resp);
         a11y::control(ui, &resp, egui::Role::Slider, &label, None);
         if (resp.dragged() || resp.clicked())
             && let Some(at) = resp.interact_pointer_pos()

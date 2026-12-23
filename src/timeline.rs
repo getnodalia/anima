@@ -453,7 +453,9 @@ fn volume(app: &mut App, ui: &mut egui::Ui) {
     let r = ui
         .scope(|ui| {
             ui.spacing_mut().slider_width = VOLUME_W;
-            ui.add_enabled(!muted, egui::Slider::new(&mut pct, 0.0..=100.0).step_by(1.0).show_value(false).trailing_fill(true))
+            // A capsule is at least twice as long as it is high: the default 26 pt would outgrow VOLUME_W.
+            let slider = nodalia_theme::slider::Slider::new(&mut pct, 0.0..=100.0).step_by(1.0).show_value(false);
+            ui.add_enabled(!muted, slider.height(VOLUME_W / 2.0))
         })
         .inner
         .named(tr!("Playback volume"));
