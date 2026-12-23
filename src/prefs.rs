@@ -196,6 +196,8 @@ pub struct Prefs {
     pub start_screen: bool,
     /// Show the loading banner while the window gets ready.
     pub loading_banner: bool,
+    /// Seconds the banner stays at least; 0 closes it as soon as the editor is ready.
+    pub loading_banner_stay: u64,
     /// Brushes of your own (ADR 0068), for the Brush and the Paint Brush.
     #[serde(deserialize_with = "lenient_brushes")]
     pub brushes: anima_engine::brush_library::BrushLibrary,
@@ -308,6 +310,7 @@ impl Default for Prefs {
             recent: Default::default(),
             start_screen: true,
             loading_banner: true,
+            loading_banner_stay: 0,
             brushes: Default::default(),
             brush_tool: None,
             paint_brush_tool: None,

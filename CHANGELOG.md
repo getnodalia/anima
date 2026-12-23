@@ -4,7 +4,9 @@
 
 * **Loading banner**: the window shows Ánima's portrait beside Muybridge's *The Horse in Motion*
   while the editor gets ready behind it. Preferences › Startup turns it off, and also says
-  whether Ánima opens on the start screen.
+  whether Ánima opens on the start screen. It can also keep the banner on screen for at least
+  1, 2, 3 or 5 seconds, and after two starts that never finished it offers to open with the
+  default settings, keeping the old ones as a copy.
 * **Five more templates**: Story 9:16, Looping animation, Video title card, Walk cycle and
   Bouncing ball join the six that were there, each with named layers and guides on a locked
   guide layer. The walk cycle and the ball come with labelled keyframes to draw over.
