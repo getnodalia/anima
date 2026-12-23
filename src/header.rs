@@ -27,7 +27,7 @@ fn icon_button(ui: &mut egui::Ui, rect: Rect, icon: &str, name: &str, selected: 
     ui.painter().rect_filled(rect, nodalia_theme::component::CONTROL_RADIUS, fill);
     if let Some(glyph) = nodalia_theme::icons::get(icon) {
         let ink = if selected || resp.hovered() { T.icon_hot } else { T.icon };
-        nodalia_theme::icons::paint(ui.painter(), rect.shrink(6.0), glyph, nodalia_theme::icons::Style::bold(ink));
+        nodalia_theme::icons::suite::paint_tool(ui.painter(), rect.shrink(6.0), glyph, ink, crate::theme::T.accent);
     }
     crate::a11y::focus_ring(ui, &resp);
     resp
