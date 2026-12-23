@@ -26,6 +26,33 @@ pub struct Palette {
     pub help: Option<crate::context_help::Subject>,
 }
 
+/// How long the loading banner stays at least. `nodalia-splash` carries these texts in every language.
+#[cfg(not(target_arch = "wasm32"))]
+fn banner_stay(ui: &mut egui::Ui, p: &mut crate::prefs::Prefs, indent: f32) {
+    let texts = nodalia_splash::texts(crate::i18n::code());
+    ui.add_enabled_ui(p.loading_banner, |ui| {
+        // The label on a line of its own: next to the choice, long languages leave the dialog.
+        let indent = indent + ui.spacing().item_spacing.x;
+        ui.horizontal(|ui| {
+            ui.add_space(indent);
+            ui.label(text(Type::Body, crate::i18n::shared(texts.stay)));
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(indent);
+            egui::ComboBox::from_id_salt("pref_banner_stay")
+                .width(260.0)
+                .selected_text(text(Type::Body, crate::i18n::shared(&texts.stay_option(p.loading_banner_stay))))
+                .show_ui(ui, |ui| {
+                    for seconds in nodalia_splash::preference::STAYS {
+                        ui.selectable_value(&mut p.loading_banner_stay, seconds, text(Type::Body, crate::i18n::shared(&texts.stay_option(seconds))));
+                    }
+                })
+                .response
+                .set_name(&crate::i18n::shared(texts.stay));
+        });
+    });
+}
+
 pub fn show_all(app: &mut App, ctx: &egui::Context) {
     preferences(app, ctx);
     licenses(app, ctx);
@@ -665,6 +692,8 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             // The browser has a loading page of its own.
                             if cfg!(not(target_arch = "wasm32")) {
                                 crate::theme::checkbox(ui, &mut p.loading_banner, text(Type::Body, tr!("Show the loading banner")));
+                                #[cfg(not(target_arch = "wasm32"))]
+                                banner_stay(ui, &mut p, toggle_indent);
                             }
                             form_note(ui, toggle_indent, text(Type::Caption, tr!("A change takes effect the next time Ánima starts.")));
                         });
