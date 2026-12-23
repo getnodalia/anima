@@ -80,7 +80,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: getnodalia/foundation # nodalia-i18n, kept at nodalia/i18n
-          ref: a269303580ead951f37b11547d80797f596c89f3 # nodalia/i18n
+          ref: 1ad41476bf88d9acf41f0feff88df64fe0483f2c # nodalia/i18n
           path: nodalia-i18n
           persist-credentials: false
 
