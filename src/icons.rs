@@ -506,7 +506,9 @@ fn library() -> &'static HashMap<&'static str, Vec<Path>> {
 pub fn paint(p: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     // NDL first: the suite's bold icons, the same as every Nodalia app's.
     if let Some(glyph) = icon.ndl().and_then(nodalia_theme::icons::get) {
-        nodalia_theme::icons::paint(p, rect, glyph, nodalia_theme::icons::Style::bold(color));
+        // A disabled icon is all in its faint colour.
+        let accent = if color == crate::theme::T.text_faint { color } else { crate::theme::T.accent };
+        nodalia_theme::icons::suite::paint_tool(p, rect, glyph, color, accent);
         return;
     }
     let (name, flip) = icon.source();

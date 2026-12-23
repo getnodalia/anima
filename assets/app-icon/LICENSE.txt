@@ -1,10 +1,10 @@
 Ánima app icon (anima.svg and every file derived from it in this directory: anima-1024.png,
 anima-padded-1024.png, anima-macos-512.png, anima.ico, hicolor/).
 
-The source photograph of Émile Cohl (Agence Rol, 1921; Gallica / BnF) is in the public
-domain: https://commons.wikimedia.org/wiki/File:%C3%89mile_Cohl,_1921_portrait.jpg
+The icon is a drawing after a photograph of Émile Cohl (unidentified photographer, circa 1885),
+which is in the public domain: https://commons.wikimedia.org/wiki/File:Emile_Cohl_portrait.jpg
 
-The icon made from it (the cut-out, black-and-white portrait on Ánima's violet tile) is licensed
+The drawing is licensed
 like the rest of Ánima, under either of
 
   * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
@@ -12,4 +12,4 @@ like the rest of Ánima, under either of
 
 at your option.
 
-Regenerate the derived files with scripts/icons.sh (see README.md).
+Regenerate every file with nodalia-design's tools/app-icon (see README.md).
