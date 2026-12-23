@@ -3494,7 +3494,11 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                         if let anima_engine::doc::Easing::Classic(s) = t.easing {
                             let mut v = s;
                             row(ui, tr!("Strength"), |ui| {
-                                if ui.add(egui::Slider::new(&mut v, -100.0..=100.0).step_by(1.0)).named(tr!("Classic ease strength")).changed() {
+                                if ui
+                                    .add(nodalia_theme::slider::Slider::new(&mut v, -100.0..=100.0).step_by(1.0))
+                                    .named(tr!("Classic ease strength"))
+                                    .changed()
+                                {
                                     live(app, tr_noop!("Ease"), "timeline.set_easing", json!({"easing": {"classic": v}}));
                                 }
                             });

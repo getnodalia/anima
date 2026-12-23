@@ -126,7 +126,7 @@ pub fn slider<N: egui::emath::Numeric>(
     name: &str,
     look: SliderLook,
 ) -> Response {
-    let mut s = egui::Slider::new(&mut *value, range.clone()).show_value(false).logarithmic(look.logarithmic);
+    let mut s = nodalia_theme::slider::Slider::new(&mut *value, range.clone()).show_value(false).logarithmic(look.logarithmic);
     if let Some(step) = look.step {
         s = s.step_by(step);
     }
