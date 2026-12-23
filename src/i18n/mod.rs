@@ -251,6 +251,13 @@ pub fn code() -> &'static str {
     LANGUAGES.get(current()).code.as_str()
 }
 
+/// A text a shared crate already gives in [`code`]'s language. Those crates don't know the
+/// pseudo-locale, so its form is made here, as for the app's own strings.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn shared(text: &str) -> Cow<'_, str> {
+    if code() == PSEUDO { Cow::Owned(pseudo::transform(text)) } else { Cow::Borrowed(text) }
+}
+
 /// Whether a `--lang` / preference value names a language this build has (or is [`AUTO`]).
 pub fn known(pref: &str) -> bool {
     pref.eq_ignore_ascii_case(AUTO) || LANGUAGES.find(pref).is_some()
