@@ -565,33 +565,6 @@ fn parses_as_font(bytes: &[u8]) -> bool {
     fonts.layout(&letters, &anima_engine::text::Style::default()).is_ok_and(|laid| laid.missing == 0)
 }
 
-#[cfg(test)]
-mod georgian_face_tests {
-    #[test]
-    fn the_interface_typeface_is_inter_in_every_build() {
-        // Inter comes from nodalia-typography, so a build without the fonts input still has it.
-        let width = |ctx: &egui::Context| {
-            let input =
-                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(100.0, 100.0))), ..Default::default() };
-            ctx.run_ui(input, |_| {}).textures_delta.clear();
-            ctx.fonts_mut(|f| f.glyph_width(&egui::FontId::proportional(20.0), 'W'))
-        };
-        let plain = egui::Context::default();
-        let before = width(&plain);
-        let ctx = egui::Context::default();
-        super::install_fonts(&ctx, None, None);
-        let after = width(&ctx);
-        assert!(after > 0.0 && (after - before).abs() > 0.01, "Inter's W ({after}) differs from egui's default ({before})");
-        assert_eq!(super::bundled_names().0, "Inter");
-    }
-
-    #[test]
-    fn garbage_bytes_are_not_a_font() {
-        assert!(!super::parses_as_font(b"not a font file at all"));
-        assert!(!super::parses_as_font(&[]));
-    }
-}
-
 /// Which typefaces are active (for About and diagnostics), in the interface language.
 pub fn font_summary() -> String {
     // Inter is always bundled (nodalia-typography); only the data face depends on the build input.
@@ -1062,4 +1035,31 @@ pub fn dialog_header(ui: &mut egui::Ui, title: Option<&str>) -> bool {
     ui.ctx().accesskit_node_builder(id, |n| n.set_label(tr!("Close")));
     ui.add_space(4.0);
     clicked
+}
+
+#[cfg(test)]
+mod georgian_face_tests {
+    #[test]
+    fn the_interface_typeface_is_inter_in_every_build() {
+        // Inter comes from nodalia-typography, so a build without the fonts input still has it.
+        let width = |ctx: &egui::Context| {
+            let input =
+                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(100.0, 100.0))), ..Default::default() };
+            ctx.run_ui(input, |_| {}).textures_delta.clear();
+            ctx.fonts_mut(|f| f.glyph_width(&egui::FontId::proportional(20.0), 'W'))
+        };
+        let plain = egui::Context::default();
+        let before = width(&plain);
+        let ctx = egui::Context::default();
+        super::install_fonts(&ctx, None, None);
+        let after = width(&ctx);
+        assert!(after > 0.0 && (after - before).abs() > 0.01, "Inter's W ({after}) differs from egui's default ({before})");
+        assert_eq!(super::bundled_names().0, "Inter");
+    }
+
+    #[test]
+    fn garbage_bytes_are_not_a_font() {
+        assert!(!super::parses_as_font(b"not a font file at all"));
+        assert!(!super::parses_as_font(&[]));
+    }
 }
