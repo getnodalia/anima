@@ -46,6 +46,8 @@ mod envelope;
 mod erasertool;
 mod find_panel;
 // Served only on Linux; its tests run everywhere.
+#[cfg(not(target_arch = "wasm32"))]
+mod assistant;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod global_menu;
 mod gpu_stage;
@@ -210,6 +212,7 @@ fn run(
                     s.width = look.shot_width;
                 }
                 if a.shot.is_none() {
+                    a.enable_assistant();
                     a.show_update_outcome_on_start();
                     // Linux: the menus go to the desktop's top bar when it has one.
                     #[cfg(target_os = "linux")]
@@ -332,7 +335,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
 /// `--help` (the console's text, in English).
 #[cfg(not(target_arch = "wasm32"))]
 // i18n-exempt: the --help console text
-const HELP: &str = "anima [file.anima|file.fla|file.xfl] [--version] [--screenshot out.png [--shot-width <px>]] [--renderer gl|wgpu|vulkan|dx12|metal] [--theme graphite|high-contrast] [--scale <percent>] [--lang <code>|auto|pseudo] [--control <port>] [--open palette|shortcuts|helpbone|lastscene|start|drop|droplibrary|select|selectzoom|about|files|confirm|transform|shapecommands|expandfill|softenfill|origins|pivot|layeropacity|points|merge|rawparts|rawedit|rawsub|rawpoints|rawsnap|rulers|editguides|editgrid|symboledit|groups|combine|nineslice|nineslicedit|brush|brushing|polystar|paintinside|drawingedit|shapeenvelope|brushlibrary|brushcurve|paintbrush|eraser|erasing|erasemerge|tiltbrush|eyedropper|pen|frames|span|bucket|tlzoom|tlwide|motion|motionspan|motionpath|motionpoints|motionedit|motionpins|motionpinsspan|hints|hintsend|camera|cameraview|bones|springbones|shapebones|shapeweights|mixedbones|layerdepth|layerdepthview|filters|strokes|prefs|licenses|zoom|recovery|plugins|actions|script|scriptproblems|testmovie|testmovieinside|testscript|textfields|testtext|richtext|softmask|pathtext|button|testhits|exporthtml|publish|publishreport|publishanim|sound|envelope|ease|easepreset|plugineases|pluginexport|pluginexportwindow|library|librarymenu|libraryfolders|colour|layerprops|frameview|layercolour|timelinepolish|dock|dockicons|floattabs|docknarrow|workspaces|animator|designer|gradient|gradientbucket|swatches|swatchpanel]\n\
+const HELP: &str = "anima [file.anima|file.fla|file.xfl] [--version] [--screenshot out.png [--shot-width <px>]] [--renderer gl|wgpu|vulkan|dx12|metal] [--theme graphite|high-contrast] [--scale <percent>] [--lang <code>|auto|pseudo] [--control <port>] [--mcp] [--open palette|shortcuts|helpbone|lastscene|start|drop|droplibrary|select|selectzoom|about|files|confirm|transform|shapecommands|expandfill|softenfill|origins|pivot|layeropacity|points|merge|rawparts|rawedit|rawsub|rawpoints|rawsnap|rulers|editguides|editgrid|symboledit|groups|combine|nineslice|nineslicedit|brush|brushing|polystar|paintinside|drawingedit|shapeenvelope|brushlibrary|brushcurve|paintbrush|eraser|erasing|erasemerge|tiltbrush|eyedropper|pen|frames|span|bucket|tlzoom|tlwide|motion|motionspan|motionpath|motionpoints|motionedit|motionpins|motionpinsspan|hints|hintsend|camera|cameraview|bones|springbones|shapebones|shapeweights|mixedbones|layerdepth|layerdepthview|filters|strokes|prefs|licenses|zoom|recovery|plugins|actions|script|scriptproblems|testmovie|testmovieinside|testscript|textfields|testtext|richtext|softmask|pathtext|button|testhits|exporthtml|publish|publishreport|publishanim|sound|envelope|ease|easepreset|plugineases|pluginexport|pluginexportwindow|library|librarymenu|libraryfolders|colour|layerprops|frameview|layercolour|timelinepolish|dock|dockicons|floattabs|docknarrow|workspaces|animator|designer|gradient|gradientbucket|swatches|swatchpanel]\n\
      --renderer   the window's graphics (also ANIMA_RENDERER); default automatic, falling back to OpenGL\n\
      --open       shows a panel at start (handy with --screenshot for visual checks)\n\
      --shot-width scales the screenshot down to this width (the user guide's pictures)\n\
@@ -341,11 +344,16 @@ const HELP: &str = "anima [file.anima|file.fla|file.xfl] [--version] [--screensh
      --scale      the interface scale for this run, 75 to 200 (not saved)\n\
      --lang       the interface language for this run (not saved); pseudo tests the layout\n\
      --control    lets an assistant edit this window live through a port on this computer\n\
+     --mcp        serves your own agents (MCP over stdio) on the open window; allow it in Preferences\n\
                   (also ANIMA_CONTROL_PORT; 9878 by convention; see docs/control-protocol.md)\n\
      Headless use: anima-cli --help";
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
+    // Before anything is read or started: stdout carries only the protocol.
+    if agent_pipe() {
+        return Ok(());
+    }
     let args = match parse_args(std::env::args().skip(1)) {
         Ok(a) => a,
         Err(e) => {
@@ -443,6 +451,19 @@ fn main() -> eframe::Result {
     }
     startup::give_up(&why);
     Err(eframe::Error::AppCreation(why.into()))
+}
+
+/// `anima --mcp` answers the person's own agents over stdio, through the open window.
+#[cfg(not(target_arch = "wasm32"))]
+fn agent_pipe() -> bool {
+    if !nodalia_assistant::live::wanted() {
+        return false;
+    }
+    if let Err(e) = nodalia_assistant::live::stdio("anima", "Ánima") {
+        eprintln!("anima: {e}");
+        std::process::exit(1);
+    }
+    true
 }
 
 /// Times one run opens the window again after its graphics device was lost (ADR 0092); past

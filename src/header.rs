@@ -127,6 +127,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     if let Some(side) = side {
         crate::titlebar::window_controls(ui, rect, side);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if app.assistant_offered() {
+        let r = Rect::from_min_size(pos2(rx - BUTTON, cy - BUTTON / 2.0), vec2(BUTTON, BUTTON));
+        rx = r.min.x - 4.0;
+        let mut au = ui.new_child(egui::UiBuilder::new().max_rect(r));
+        app.assistant_button(&mut au, BUTTON);
+    }
     workspace_selector(app, ui, &mut rx, cy);
     // The document's name, centred while the groups either side leave it room.
     let name = app.s.path.as_ref().and_then(|p| p.file_name()).map_or_else(|| tr!("Untitled").to_string(), |n| n.to_string_lossy().into_owned());
