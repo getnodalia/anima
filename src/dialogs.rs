@@ -535,6 +535,14 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             }
                         });
                     });
+                    // The web build installs no icon to choose.
+                    if nodalia_app_icon::installed(ui.ctx()) {
+                        let language = crate::i18n::code();
+                        ui.add_space(4.0);
+                        form_row(ui, LW, nodalia_app_icon::texts(language).title, |ui| {
+                            nodalia_app_icon::preferences(ui, language);
+                        });
+                    }
                     // Linux (NDL): Nodalia's round window controls or the desktop's own title bar.
                     if crate::platform::OS == crate::platform::Os::Linux {
                         ui.add_space(4.0);
@@ -750,6 +758,10 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
 
                 // Where this copy keeps its things, portable or installed, and an AppImage's
                 // applications menu entry (ADR 0094).
+                #[cfg(not(target_arch = "wasm32"))]
+                section(ui, "prefs_assistant", Section::Rule, &crate::assistant::name(), None, |ui| {
+                    crate::assistant::preferences(&mut app.assistant, ui);
+                });
                 let (head, _) = crate::theme::section_with_header(ui, "prefs_about", Section::Rule, tr!("About"), None, |ui| {
                     about_act = crate::desktop_ui::about(app, ui, LW);
                 });

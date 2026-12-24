@@ -649,7 +649,7 @@ pub const APP_ID: &str = "dev.danielmiguelt.Anima";
 pub fn viewport(b: egui::ViewportBuilder) -> egui::ViewportBuilder {
     // The Wayland app_id / X11 class: docks match it to the installed desktop entry
     // (packaging/linux/dev.danielmiguelt.Anima.desktop) for the icon and the launcher.
-    chrome(OS, b.with_app_id(APP_ID).with_icon(app_icon()))
+    chrome(OS, b.with_app_id(APP_ID).with_icon(app_icon().window_icon()))
 }
 
 /// The window chrome for `os`. On macOS the title bar is transparent over the top bar, which
@@ -664,20 +664,16 @@ fn chrome(os: Os, b: egui::ViewportBuilder) -> egui::ViewportBuilder {
 /// it with the editor, and the same icon. Native frames everywhere.
 pub fn secondary_window(b: egui::ViewportBuilder) -> egui::ViewportBuilder {
     #[cfg(not(target_arch = "wasm32"))]
-    return b.with_app_id(APP_ID).with_icon(app_icon());
+    return b.with_app_id(APP_ID).with_icon(app_icon().window_icon());
     #[cfg(target_arch = "wasm32")]
     b
 }
 
-/// The window, Dock, taskbar and app-switcher icon (`assets/app-icon/`, see its README). macOS gets
-/// the tile on Apple's grid (with its transparent margin); elsewhere the full-bleed tile.
+/// The app's icon, in the drawing the person chose in Preferences (La cara until they do). The
+/// macOS and Windows bundles carry the official one in `assets/app-icon`.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn app_icon() -> egui::IconData {
-    #[cfg(target_os = "macos")]
-    let png: &[u8] = include_bytes!("../assets/app-icon/anima-macos-512.png");
-    #[cfg(not(target_os = "macos"))]
-    let png: &[u8] = include_bytes!("../assets/app-icon/hicolor/256x256/apps/dev.danielmiguelt.Anima.png");
-    eframe::icon_data::from_png_bytes(png).unwrap_or_default()
+pub fn app_icon() -> nodalia_app_icon::Chooser {
+    nodalia_app_icon::Chooser::load(&nodalia_app_icon::apps::ANIMA, config_dir())
 }
 
 /// Whether the editor draws the window controls in its top bar and has no title bar of the

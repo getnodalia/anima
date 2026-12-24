@@ -521,6 +521,8 @@ pub struct App {
     /// The live control port, with `--control` (ADR 0104).
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) remote: Option<crate::remote::Remote>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) assistant: crate::assistant::Runtime,
     pub s: Session,
     pub tool: Tool,
     pub view: StageView,
@@ -902,6 +904,8 @@ impl App {
             updates: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             remote: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            assistant: Default::default(),
             s: session,
             tool: Tool::Select,
             view: StageView { zoom: 1.0, pan: egui::Vec2::ZERO, fit: true, fitted: None, clip_to_stage: false },
@@ -4522,7 +4526,9 @@ impl App {
                     open = false;
                 }
                 ui.vertical_centered(|ui| {
-                    ui.add(egui::Image::new((app_mark(ctx).id(), egui::vec2(96.0, 96.0))).corner_radius(22));
+                    if let Some(mark) = app_mark(ctx, 96.0) {
+                        ui.add(egui::Image::new((mark.id(), egui::vec2(96.0, 96.0))).corner_radius(22));
+                    }
                     ui.add_space(10.0);
                     ui.label(theme::text(theme::Type::Display, "Ánima")); // i18n-exempt: the product name
                     ui.label(theme::text(
@@ -4613,20 +4619,9 @@ impl App {
     }
 }
 
-/// The app icon (`assets/app-icon/`; the PNG carries its rounded corners) as a texture, decoded on
-/// first use and kept in the context. 128 px stays sharp at 64 pt on a 2× display.
-pub(crate) fn app_mark(ctx: &egui::Context) -> egui::TextureHandle {
-    const PNG: &[u8] = include_bytes!("../assets/app-icon/hicolor/128x128/apps/dev.danielmiguelt.Anima.png");
-    let id = egui::Id::unique("anima-app-mark");
-    if let Some(tex) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
-        return tex;
-    }
-    let (w, h, rgba) = anima_engine::doc::decode_png(PNG).map_or_else(|| (1, 1, vec![0; 4]), |p| (p.width as usize, p.height as usize, p.rgba));
-    let image = egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba);
-    let options = egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR };
-    let tex = ctx.load_texture("anima-app-mark", image, options);
-    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
-    tex
+/// The app icon at `points`, drawn at that size so it stays sharp, made once per size and kept.
+pub(crate) fn app_mark(ctx: &egui::Context, points: f32) -> Option<egui::TextureHandle> {
+    nodalia_app_icon::texture(ctx, &nodalia_app_icon::apps::ANIMA, nodalia_app_icon::Style::Face, points)
 }
 
 /// Writes a window's screenshot as a PNG (screenshot runs), making its folder if needed.
@@ -4822,6 +4817,8 @@ impl App {
         // An assistant's edits (ADR 0104), before anything draws: they show in this frame.
         #[cfg(not(target_arch = "wasm32"))]
         crate::remote::poll(self, &ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.tick_assistant(&ctx);
         self.poll_font_scan(&ctx);
         self.follow_system_look(&ctx);
         if let Some(p) = platform::picked_file() {
@@ -4882,6 +4879,8 @@ impl App {
         // Floating windows stay below the top bar (crate::windows).
         crate::windows::set_work_area(&ctx, top.response.rect.max.y);
         egui::Panel::bottom("status_bar").exact_size(28.0).frame(bar(T.chrome)).show(ui, |ui| panels::status_bar(self, ui));
+        #[cfg(not(target_arch = "wasm32"))]
+        self.assistant_panel(ui);
         // Islands sit a gap from the window's sides: half from here, half from their own margin.
         let room = ui.available_rect_before_wrap();
         let half = crate::theme::ISLAND_GAP / 2.0;

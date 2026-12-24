@@ -3,9 +3,10 @@
 **Figure:** Émile Cohl (1857–1938). His *Fantasmagorie* (1908), drawn frame by frame on paper,
 is the first hand-drawn animated cartoon: the animator's craft Ánima is for.
 
-**Style:** the figure in flat colours, head and shoulders, with skin, hair and clothes each in
-their own tones and the features in a layer of ink, full colour, over one big drawing of its trade: fanned animation sheets with their peg holes. Pure vector:
-no raster, no gradients. Nodalia icon family: one historical figure per app, one treatment per suite.
+**Style:** the tile is the figure's face, in flat geometric shapes, and one feature is a piece of what
+the app does: the moustache is drawn twice, in two frames. Pure vector: no raster, no gradients. Nodalia icon family: one historical
+figure per app, one treatment per suite. This is the official icon; Preferences offers two more
+drawings of the same idea, which come from the `nodalia-app-icon` crate.
 
 **Tile:** Ánima violet, `#4F35C8`; `viewBox="0 0 512 512"`,
 a rounded square with `rx=112`, the artwork clipped to it. macOS adds Apple's transparent margin
@@ -13,10 +14,9 @@ a rounded square with `rx=112`, the artwork clipped to it. macOS adds Apple's tr
 application grid, like the Nodalix icon theme around it: a 224 px tile in a 256 px canvas, a
 51.5 px corner radius and a soft shadow 5 px below.
 
-**Provenance:** the drawing is made after "Emile Cohl portrait.jpg" from
-[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Emile_Cohl_portrait.jpg), a photograph
-by an unidentified photographer from circa 1885 (public domain). It was redrawn in flat pieces
-with nodalia-design's `tools/app-icon`. Licence: see `LICENSE.txt`.
+**Provenance:** an original drawing by Nodalia, written in code in
+[nodalia-design](https://github.com/getnodalia/nodalia-design)'s `packages/app-icon`. No portrait or
+other picture is traced or copied.
 
 ## Files
 
