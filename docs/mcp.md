@@ -27,6 +27,15 @@ in `control.json` in Ánima's settings folder, so there is nothing to copy.
 The server talks MCP's stdio transport: JSON-RPC 2.0, one message per line on stdin and stdout.
 It speaks protocol revisions 2025-06-18, 2025-03-26 and 2024-11-05.
 
+## The open window: `anima --mcp`
+
+The app also answers your own agents itself, with no port to choose: switch on **Let agents on
+this computer work in Nodalia apps** in Preferences › Assistant (it is off by default), keep
+Ánima open, and give the client `anima --mcp`. It offers the in-app assistant's tools: the
+same commands and rendering as above, but it cannot open, save, export or publish files, run
+plug-ins or macros, or change preferences and presets, and each change is one undo step.
+`anima-cli mcp` below is unchanged.
+
 ## Connecting a client
 
 Most clients take a server entry like this one (use the full path to `anima-cli`):

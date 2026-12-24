@@ -758,6 +758,10 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
 
                 // Where this copy keeps its things, portable or installed, and an AppImage's
                 // applications menu entry (ADR 0094).
+                #[cfg(not(target_arch = "wasm32"))]
+                section(ui, "prefs_assistant", Section::Rule, &crate::assistant::name(), None, |ui| {
+                    crate::assistant::preferences(&mut app.assistant, ui);
+                });
                 let (head, _) = crate::theme::section_with_header(ui, "prefs_about", Section::Rule, tr!("About"), None, |ui| {
                     about_act = crate::desktop_ui::about(app, ui, LW);
                 });

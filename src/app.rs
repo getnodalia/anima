@@ -521,6 +521,8 @@ pub struct App {
     /// The live control port, with `--control` (ADR 0104).
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) remote: Option<crate::remote::Remote>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) assistant: crate::assistant::Runtime,
     pub s: Session,
     pub tool: Tool,
     pub view: StageView,
@@ -902,6 +904,8 @@ impl App {
             updates: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             remote: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            assistant: Default::default(),
             s: session,
             tool: Tool::Select,
             view: StageView { zoom: 1.0, pan: egui::Vec2::ZERO, fit: true, fitted: None, clip_to_stage: false },
@@ -4822,6 +4826,8 @@ impl App {
         // An assistant's edits (ADR 0104), before anything draws: they show in this frame.
         #[cfg(not(target_arch = "wasm32"))]
         crate::remote::poll(self, &ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.tick_assistant(&ctx);
         self.poll_font_scan(&ctx);
         self.follow_system_look(&ctx);
         if let Some(p) = platform::picked_file() {
@@ -4882,6 +4888,8 @@ impl App {
         // Floating windows stay below the top bar (crate::windows).
         crate::windows::set_work_area(&ctx, top.response.rect.max.y);
         egui::Panel::bottom("status_bar").exact_size(28.0).frame(bar(T.chrome)).show(ui, |ui| panels::status_bar(self, ui));
+        #[cfg(not(target_arch = "wasm32"))]
+        self.assistant_panel(ui);
         // Islands sit a gap from the window's sides: half from here, half from their own margin.
         let room = ui.available_rect_before_wrap();
         let half = crate::theme::ISLAND_GAP / 2.0;
