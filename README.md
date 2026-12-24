@@ -170,7 +170,7 @@ Lienzo and Pluma, an independent software project developed in public by
 [`NOTICE`](NOTICE), which keeps the copyright notices of everyone whose work Ánima's code contains.
 Every bundled font, icon, image and sample is listed with its author, source and licence in
 [ATTRIBUTION.md](ATTRIBUTION.md). The app icon is Émile Cohl, who drew
-*Fantasmagorie* (1908), the first hand-drawn animated cartoon, from a public-domain photograph ([`assets/app-icon/`](assets/app-icon/)).
+*Fantasmagorie* (1908), the first hand-drawn animated cartoon ([`assets/app-icon/`](assets/app-icon/)).
 
 <sub>Adobe, Animate and Flash are trademarks of Adobe Inc. Ánima is an independent project, not
 affiliated with or endorsed by Adobe; the names are used only to describe compatibility.</sub>

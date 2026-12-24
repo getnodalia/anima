@@ -1,4 +1,4 @@
-//! The loading banner: Ánima's portrait beside Muybridge's *The Horse in Motion* while the window
+//! The loading banner: Ánima's icon beside Muybridge's *The Horse in Motion* while the window
 //! gets ready. The Nodalia apps share it (`nodalia-splash`).
 
 use crate::prefs::Prefs;
@@ -26,7 +26,7 @@ pub fn banner(prefs: &Prefs, theme: Option<crate::theme::Palette>) -> Option<Spl
         color(p.accent_default),
         color(p.control_track),
     );
-    let icon = crate::platform::app_icon();
+    let icon = crate::platform::app_icon().picture(256);
     let mut splash =
         Splash::new("Ánima", env!("CARGO_PKG_VERSION"), colors).with_status(tr!("Starting…")).with_backdrop_jpeg(BACKDROP).with_credit(CREDIT);
     if icon.width > 0 && icon.height > 0 {

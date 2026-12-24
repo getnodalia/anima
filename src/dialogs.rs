@@ -535,6 +535,14 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             }
                         });
                     });
+                    // The web build installs no icon to choose.
+                    if nodalia_app_icon::installed(ui.ctx()) {
+                        let language = crate::i18n::code();
+                        ui.add_space(4.0);
+                        form_row(ui, LW, nodalia_app_icon::texts(language).title, |ui| {
+                            nodalia_app_icon::preferences(ui, language);
+                        });
+                    }
                     // Linux (NDL): Nodalia's round window controls or the desktop's own title bar.
                     if crate::platform::OS == crate::platform::Os::Linux {
                         ui.add_space(4.0);
