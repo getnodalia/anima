@@ -77,9 +77,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         learn: Some(tr!("User guide")),
         links: &links,
     };
-    let mark_tex = crate::app::app_mark(&ctx);
     let mark = |p: &egui::Painter, r: Rect| {
-        p.image(mark_tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+        if let Some(mark) = crate::app::app_mark(p.ctx(), r.width()) {
+            p.image(mark.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+        }
     };
     let rect = ui.max_rect();
     let picked = nodalia_theme::creator::home::view(ui, &look, rect, "Ánima", &mark, &rail, |ui| {
