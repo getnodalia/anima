@@ -172,7 +172,7 @@ pub(crate) mod base64_bytes {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     pub fn encode(data: &[u8]) -> String {
-        nodalia_mime::base64::STANDARD.encode(data)
+        nodalia_base64::encode(data)
     }
 
     pub fn decode(text: &str) -> Option<Vec<u8>> {

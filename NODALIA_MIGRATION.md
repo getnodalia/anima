@@ -64,6 +64,9 @@ NDL colours rather than the Creator dialog frame.
 
 ## Reusable Nodalia components
 
+Bitmap serialization uses Foundation’s `nodalia-base64`. The document reader still
+accepts the same whitespace and padding as existing Ánima files.
+
 getnodalia/foundation (vendored crates, fonts, reusable workflows); nodalia-design
 (`nodalia-update`, `nodalia-theme`, the DMG background tool); nodalix-icon-theme (the icon at
 Colloid size).
