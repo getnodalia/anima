@@ -41,7 +41,7 @@ nodalia-apng-container = { package = "nodalia-image-codecs", version = "0.1.0", 
 nodalia-image-codecs = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
 nodalia-webp = { git = "https://github.com/getnodalia/foundation", rev = "5fecd8b44f86c7cf801944d5ea4142f16f1fe747" }
 nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4" }
-nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4" }
+nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "98a42a44e8260daa522c950fb3f2a79a62761b12", version = "=1.0.0" }
 # The GPU stage (ADR 0019) uses the wgpu that eframe's egui-wgpu brings, with the same
 # (default) features, so the tree keeps one wgpu build.
 wgpu = "30"
@@ -245,3 +245,9 @@ egui-wgpu = { git = "https://github.com/getnodalia/nodalia-ui", rev = "7977e1720
 egui_glow = { git = "https://github.com/getnodalia/nodalia-ui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
 eframe = { git = "https://github.com/getnodalia/nodalia-ui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
 winit = { git = "https://github.com/getnodalia/nodalia-ui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
+
+# Temporary re-exports for legacy transitive consumers. Remove each patch when
+# its last 0.1 caller moves to Foundation 1.0 (see nodalia-design/compat/foundation).
+[patch."https://github.com/getnodalia/foundation"]
+nodalia-codepage = { git = "https://github.com/getnodalia/nodalia-design", rev = "1dee88b886156b2c81a104b6a43820135b26ae7a", version = "=0.1.0" }
+nodalia-xml = { git = "https://github.com/getnodalia/nodalia-design", rev = "1dee88b886156b2c81a104b6a43820135b26ae7a", version = "=0.1.0" }

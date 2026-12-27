@@ -113,7 +113,7 @@ pub fn from_nodalia_error(error: nodalia_xml::Error) -> XmlError {
         nodalia_xml::Error::NoRoot => XmlError::Syntax(0, "no root element"),
         nodalia_xml::Error::Syntax { at, msg } if msg.contains("does not match") => XmlError::Syntax(at, "mismatched end tag"),
         nodalia_xml::Error::Syntax { at, msg } if msg.contains("not closed") => XmlError::Syntax(at, "missing end tag"),
-        nodalia_xml::Error::Syntax { at, msg } if msg.contains("no start tag") => XmlError::Syntax(at, "unexpected end tag"),
+        nodalia_xml::Error::Syntax { at, msg } if msg.contains("without a start tag") => XmlError::Syntax(at, "unexpected end tag"),
         nodalia_xml::Error::Syntax { at, .. } => XmlError::Syntax(at, "invalid XML syntax"),
         nodalia_xml::Error::Encoding(at) => XmlError::Syntax(at, "invalid UTF-8"),
         nodalia_xml::Error::Doctype => XmlError::Syntax(0, "unexpected DOCTYPE"),
@@ -289,6 +289,11 @@ mod tests {
         }
         input.push_str("/>");
         assert!(matches!(parse(input.as_bytes()), Err(XmlError::TooMany)));
+    }
+
+    #[test]
+    fn unmatched_end_tag_keeps_its_diagnostic() {
+        assert!(matches!(parse(b"</orphan>"), Err(XmlError::Syntax(0, "unexpected end tag"))));
     }
 
     #[test]
