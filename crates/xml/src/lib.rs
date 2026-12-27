@@ -125,69 +125,53 @@ fn local(name: &str) -> &str {
     name.rsplit(':').next().unwrap_or(name)
 }
 
-fn text_node(text: &str) -> Element {
-    Element { name: TEXT_NODE.to_string(), text: text.to_string(), ..Element::default() }
-}
-
 fn charge_item(used: &mut usize) -> Result<(), XmlError> {
     *used = (*used).saturating_add(1);
     if *used > MAX_ELEMENTS { Err(XmlError::TooMany) } else { Ok(()) }
 }
 
-fn convert(source: &nodalia_xml::El, mixed: &[&str], used: &mut usize) -> Result<Element, XmlError> {
-    use nodalia_xml::Node;
-
+fn convert(source: &nodalia_xml::El, used: &mut usize) -> Result<Element, XmlError> {
     charge_item(used)?;
-    let is_mixed = mixed.contains(&local(&source.name));
-    let mut element = Element { name: source.name.clone(), ..Element::default() };
-    for (name, value) in &source.attrs {
-        element.attrs.insert(name.clone(), value.clone());
+    let children = source.elements().map(|child| convert(child, used)).collect::<Result<Vec<_>, _>>()?;
+    let mut text = source.text().into_owned();
+    if !children.is_empty() && text.trim().is_empty() {
+        text.clear();
     }
-    let has_elements = source.children.iter().any(|node| matches!(node, Node::El(_)));
-    for node in &source.children {
-        match node {
-            Node::El(child) => element.children.push(convert(child, mixed, used)?),
-            Node::Text(text) | Node::CData(text) => {
-                element.text.push_str(text);
-                if is_mixed {
-                    charge_item(used)?;
-                    element.children.push(text_node(text));
-                }
-            }
-            Node::Pi { .. } | Node::Comment(_) => {}
-        }
-    }
-    if !is_mixed && has_elements && element.text.trim().is_empty() {
-        element.text.clear();
-    }
-    Ok(element)
+    Ok(Element { name: source.name.clone(), attrs: source.attrs.iter().cloned().collect(), children, text })
 }
 
-fn convert_owned(source: nodalia_xml::El, mixed: &[&str], used: &mut usize) -> Result<Element, XmlError> {
+fn convert_owned(source: nodalia_xml::El, mixed: &[&str], local_names: bool, used: &mut usize) -> Result<Element, XmlError> {
     use nodalia_xml::Node;
 
     charge_item(used)?;
-    let nodalia_xml::El { name, attrs, children } = source;
+    let nodalia_xml::El { mut name, attrs, children } = source;
     let is_mixed = mixed.contains(&local(&name));
-    let has_elements = children.iter().any(|node| matches!(node, Node::El(_)));
-    let mut element = Element { name, ..Element::default() };
-    for (name, value) in attrs {
-        element.attrs.insert(name, value);
+    // XFL strips element prefixes only. Keep the existing string allocation and
+    // fold this into the conversion instead of walking the document again.
+    if local_names {
+        let prefix_len = name.len().saturating_sub(local(&name).len());
+        name.drain(..prefix_len);
     }
+    let mut element = Element { name, attrs: attrs.into_iter().collect(), ..Element::default() };
     for node in children {
         match node {
-            Node::El(child) => element.children.push(convert_owned(child, mixed, used)?),
-            Node::Text(text) | Node::CData(text) => {
+            Node::El(child) => element.children.push(convert_owned(child, mixed, local_names, used)?),
+            Node::Text(text) | Node::CData(text) if is_mixed => {
+                charge_item(used)?;
                 element.text.push_str(&text);
-                if is_mixed {
-                    charge_item(used)?;
-                    element.children.push(text_node(&text));
+                element.children.push(Element { name: TEXT_NODE.to_string(), text, ..Element::default() });
+            }
+            Node::Text(text) | Node::CData(text) => {
+                if element.text.is_empty() {
+                    element.text = text;
+                } else {
+                    element.text.push_str(&text);
                 }
             }
             Node::Pi { .. } | Node::Comment(_) => {}
         }
     }
-    if !is_mixed && has_elements && element.text.trim().is_empty() {
+    if !is_mixed && !element.children.is_empty() && element.text.trim().is_empty() {
         element.text.clear();
     }
     Ok(element)
@@ -196,41 +180,32 @@ fn convert_owned(source: nodalia_xml::El, mixed: &[&str], used: &mut usize) -> R
 /// Converts the shared XML tree into Ánima's compatibility tree without reparsing bytes.
 pub fn from_nodalia_xml(source: &nodalia_xml::El) -> Result<Element, XmlError> {
     let mut used = 0;
-    convert(source, &[], &mut used)
+    convert(source, &mut used)
 }
 
 /// Converts and consumes the shared XML tree without retaining a second copy during conversion.
 pub fn from_nodalia_xml_owned(source: nodalia_xml::El) -> Result<Element, XmlError> {
     let mut used = 0;
-    convert_owned(source, &[], &mut used)
-}
-
-fn normalize_element_names(element: &mut Element) {
-    element.name = local(&element.name).to_string();
-    for child in &mut element.children {
-        normalize_element_names(child);
-    }
+    convert_owned(source, &[], false, &mut used)
 }
 
 /// Converts an owned shared XML tree and drops element-name prefixes for formats whose
 /// vocabulary is defined by local element names, such as XFL. Attribute names are preserved.
 pub fn from_nodalia_xml_owned_local_names(source: nodalia_xml::El) -> Result<Element, XmlError> {
-    let mut element = from_nodalia_xml_owned(source)?;
-    normalize_element_names(&mut element);
-    Ok(element)
+    let mut used = 0;
+    convert_owned(source, &[], true, &mut used)
 }
 
 /// Parses a document and returns its root element.
 pub fn parse(src: &[u8]) -> Result<Element, XmlError> {
-    let root = options().parse(src).map_err(from_nodalia_error)?;
-    from_nodalia_xml(&root)
+    parse_mixed(src, &[])
 }
 
 /// Parses a document whose `mixed` elements keep character stretches among their children.
 pub fn parse_mixed(src: &[u8], mixed: &[&str]) -> Result<Element, XmlError> {
     let root = options().parse(src).map_err(from_nodalia_error)?;
     let mut used = 0;
-    convert(&root, mixed, &mut used)
+    convert_owned(root, mixed, false, &mut used)
 }
 
 #[cfg(test)]
@@ -270,6 +245,35 @@ mod tests {
         assert_eq!(root.name, "DOMDocument");
         assert_eq!(root.attr("x:version"), Some("1"));
         assert_eq!(root.list("timelines")[0].name, "DOMTimeline");
+    }
+
+    #[test]
+    fn owned_xfl_keeps_the_name_attribute_and_plain_text_buffers() {
+        let root = options().parse("<é:label x:id='abc'>文字</é:label>".as_bytes()).unwrap();
+        let name_ptr = root.name.as_ptr();
+        let id_ptr = root.attr("x:id").unwrap().as_ptr();
+        let text_ptr = match root.children.first() {
+            Some(nodalia_xml::Node::Text(value)) => value.as_ptr(),
+            other => panic!("expected text, got {other:?}"),
+        };
+        let result = from_nodalia_xml_owned_local_names(root).unwrap();
+        assert_eq!(result.name, "label");
+        assert_eq!(result.name.as_ptr(), name_ptr);
+        assert_eq!(result.attr("x:id").unwrap().as_ptr(), id_ptr);
+        assert_eq!(result.text, "文字");
+        assert_eq!(result.text.as_ptr(), text_ptr);
+    }
+
+    #[test]
+    fn borrowed_and_owned_adapters_agree_on_text_whitespace_and_duplicates() {
+        let source = b"<r k='a' k='b'>x<a/>y<![CDATA[z]]><g> <b/> </g></r>";
+        let shared = options().parse(source).unwrap();
+        for root in [from_nodalia_xml(&shared).unwrap(), parse(source).unwrap()] {
+            assert_eq!(root.attr("k"), Some("b"));
+            assert_eq!(root.text, "xyz");
+            assert_eq!(root.children.len(), 2);
+            assert_eq!(root.child("g").unwrap().text, "");
+        }
     }
 
     #[test]
