@@ -8,6 +8,7 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+nodalia-base64.workspace = true
 nodalia-lottie.workspace = true
 nodalia-html.workspace = true
 anima-geom.workspace = true

@@ -398,6 +398,7 @@ dependencies = [
  "anima-doc",
  "anima-geom",
  "boa_engine",
+ "nodalia-base64",
  "nodalia-html",
  "nodalia-image-codecs 0.1.0 (git+https://github.com/getnodalia/foundation?rev=7d584fd1c6d974f2728edf467a9582f923c1cf13)",
  "nodalia-lottie",
@@ -448,7 +449,7 @@ name = "anima-xml"
 version = "0.8.0"
 dependencies = [
  "nodalia-xfl",
- "nodalia-xml 1.0.0",
+ "nodalia-xml",
  "thiserror 2.0.21",
 ]
 
@@ -2972,11 +2973,11 @@ dependencies = [
 [[package]]
 name = "nodalia-audio"
 version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=b0128030e39b29167ff747cc2225dfabeb99160f#b0128030e39b29167ff747cc2225dfabeb99160f"
+source = "git+https://github.com/getnodalia/foundation?rev=d273b8b6c97ffb4074e309ca30498376b15cd55e#d273b8b6c97ffb4074e309ca30498376b15cd55e"
 dependencies = [
  "log",
- "nodalia-media 0.1.0 (git+https://github.com/getnodalia/foundation?rev=b0128030e39b29167ff747cc2225dfabeb99160f)",
- "nodalia-xml 0.1.0",
+ "nodalia-media 0.1.0 (git+https://github.com/getnodalia/foundation?rev=d273b8b6c97ffb4074e309ca30498376b15cd55e)",
+ "nodalia-xml",
  "symphonia",
  "thiserror 2.0.21",
 ]
@@ -3094,15 +3095,15 @@ dependencies = [
 [[package]]
 name = "nodalia-media"
 version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=b0128030e39b29167ff747cc2225dfabeb99160f#b0128030e39b29167ff747cc2225dfabeb99160f"
-dependencies = [
- "thiserror 2.0.21",
-]
+source = "git+https://github.com/getnodalia/foundation?rev=c91e7e5d2081e94a5c8ac48e48ab00008a1842e7#c91e7e5d2081e94a5c8ac48e48ab00008a1842e7"
 
 [[package]]
 name = "nodalia-media"
 version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=c91e7e5d2081e94a5c8ac48e48ab00008a1842e7#c91e7e5d2081e94a5c8ac48e48ab00008a1842e7"
+source = "git+https://github.com/getnodalia/foundation?rev=d273b8b6c97ffb4074e309ca30498376b15cd55e#d273b8b6c97ffb4074e309ca30498376b15cd55e"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "nodalia-metadata"
@@ -3234,19 +3235,11 @@ dependencies = [
 [[package]]
 name = "nodalia-xfl"
 version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4#0a1aedecb96656dd966f7bd88fd49ddd3a70e2e4"
+source = "git+https://github.com/getnodalia/foundation?rev=023ce570c97747dd4918678e8aa74306a493d581#023ce570c97747dd4918678e8aa74306a493d581"
 dependencies = [
  "miniz_oxide 0.8.9",
- "nodalia-xml 0.1.0",
+ "nodalia-xml",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "nodalia-xml"
-version = "0.1.0"
-source = "git+https://github.com/getnodalia/nodalia-design?rev=1dee88b886156b2c81a104b6a43820135b26ae7a#1dee88b886156b2c81a104b6a43820135b26ae7a"
-dependencies = [
- "nodalia-xml 1.0.0",
 ]
 
 [[package]]
