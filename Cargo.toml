@@ -32,7 +32,7 @@ anima-audio = { path = "crates/audio" }
 anima-gpu = { path = "crates/gpu" }
 anima-guide = { path = "crates/guide" }
 nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
-nodalia-base64 = { git = "https://github.com/getnodalia/foundation", rev = "7b47de9b20ae5e3fbd68cf1120fbf906c6847a29", version = "=1.0.0" }
+nodalia-base64 = { git = "https://github.com/getnodalia/foundation", rev = "e28219cb7f5c89882e03a760658862b12e008c7a", version = "=1.0.0" }
 nodalia-html = { version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13", default-features = false }
 nodalia-audio = { git = "https://github.com/getnodalia/foundation", rev = "b0128030e39b29167ff747cc2225dfabeb99160f", default-features = false, features = ["decode", "pcm-encode"] }
 nodalia-gif = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }

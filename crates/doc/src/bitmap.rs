@@ -169,36 +169,8 @@ fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
 pub(crate) mod base64_bytes {
     use super::*;
 
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub fn encode(data: &[u8]) -> String {
-        nodalia_base64::encode(data)
-    }
-
-    pub fn decode(text: &str) -> Option<Vec<u8>> {
-        let val = |c: u8| ALPHABET.iter().position(|&a| a == c).map(|v| v as u32);
-        let clean: Vec<u8> = text.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
-        if !clean.len().is_multiple_of(4) {
-            return None;
-        }
-        let mut out = Vec::with_capacity(clean.len() / 4 * 3);
-        for q in clean.chunks(4) {
-            let pad = q.iter().rev().take_while(|&&c| c == b'=').count();
-            if pad > 2 {
-                return None;
-            }
-            let mut n = 0u32;
-            for (i, &c) in q.iter().enumerate() {
-                n <<= 6;
-                if i < 4 - pad {
-                    n |= val(c)?;
-                }
-            }
-            let bytes = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
-            out.extend_from_slice(bytes.get(..3 - pad)?);
-        }
-        Some(out)
-    }
+    // Old documents may concatenate separately padded groups with whitespace.
+    pub use nodalia_base64::{decode_padded_blocks as decode, encode};
 
     pub fn serialize<S: Serializer>(data: &Arc<Vec<u8>>, s: S) -> Result<S::Ok, S::Error> {
         s.serialize_str(&encode(data))
@@ -234,6 +206,18 @@ mod tests {
             assert_eq!(encoded.len(), len.div_ceil(3) * 4);
             assert_eq!(encoded.bytes().rev().take_while(|b| *b == b'=').count(), (3 - len % 3) % 3);
             assert_eq!(base64_bytes::decode(&encoded).as_deref(), Some(&all[..len]));
+        }
+    }
+
+    #[test]
+    fn bitmap_payload_reads_legacy_groups_and_writes_one_canonical_string() {
+        let mut saved = serde_json::json!({"id": 7, "name": "icon", "width": 1, "height": 1, "png": "iQ= =\tUE4=\nRw=="});
+        let bitmap: Bitmap = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(bitmap.png.as_slice(), b"\x89PNG");
+        assert_eq!(serde_json::to_value(&bitmap).unwrap()["png"], "iVBORw==");
+        for bad in ["Zg==Z", "Zg==A===", "iQ==AA=A", "AA-_", "iQ==\u{a0}"] {
+            saved["png"] = serde_json::Value::from(bad);
+            assert!(serde_json::from_value::<Bitmap>(saved.clone()).is_err(), "{bad:?}");
         }
     }
 
