@@ -603,6 +603,7 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
             defs.families.entry(family).or_default().push("nodalia-noto-sans-georgian".to_owned());
         }
     }
+    nodalia_arco::install!(egui, defs, UI);
     for (user, family) in [(ui_font, FontFamily::Proportional), (data_font, FontFamily::Monospace)] {
         if let Some((name, bytes, index)) = user {
             let key = format!("user:{name}");
@@ -618,7 +619,7 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
 /// Names of the bundled typefaces actually embedded in this build.
 pub fn bundled_names() -> (&'static str, &'static str) {
     // i18n-exempt: font family names
-    ("Inter", if nodalia_fonts::MONO_FONT.is_some() { "JetBrains Mono" } else { "Hack" })
+    ("Nodalia Arco", "Nodalia Arco Mono")
 }
 
 /// Typographic roles (docs/ui-guidelines.md › Typography). **Prose is proportional; data is
@@ -1053,8 +1054,8 @@ mod georgian_face_tests {
         let ctx = egui::Context::default();
         super::install_fonts(&ctx, None, None);
         let after = width(&ctx);
-        assert!(after > 0.0 && (after - before).abs() > 0.01, "Inter's W ({after}) differs from egui's default ({before})");
-        assert_eq!(super::bundled_names().0, "Inter");
+        assert!(after > 0.0 && (after - before).abs() > 0.01, "Arco's W ({after}) differs from egui's default ({before})");
+        assert_eq!(super::bundled_names(), ("Nodalia Arco", "Nodalia Arco Mono"));
     }
 
     #[test]
