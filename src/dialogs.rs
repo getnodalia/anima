@@ -763,7 +763,7 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                     crate::assistant::preferences(&mut app.assistant, ui);
                 });
                 #[cfg(not(target_arch = "wasm32"))]
-                nodalia_cloud_ui::preferences(ui, "anima", crate::i18n::code());
+                nodalia_cloud_ui::preferences_with_catalog(ui, "anima", crate::i18n::code(), crate::i18n::t);
                 let (head, _) = crate::theme::section_with_header(ui, "prefs_about", Section::Rule, tr!("About"), None, |ui| {
                     about_act = crate::desktop_ui::about(app, ui, LW);
                 });
