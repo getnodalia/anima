@@ -2985,7 +2985,7 @@ dependencies = [
 [[package]]
 name = "nodalia-base64"
 version = "1.0.0"
-source = "git+https://github.com/getnodalia/foundation?rev=e28219cb7f5c89882e03a760658862b12e008c7a#e28219cb7f5c89882e03a760658862b12e008c7a"
+source = "git+https://github.com/getnodalia/foundation?rev=42999566347b6d04c76c573ab829954d4942172e#42999566347b6d04c76c573ab829954d4942172e"
 
 [[package]]
 name = "nodalia-caption"

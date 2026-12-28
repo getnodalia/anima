@@ -173,12 +173,27 @@ pub(crate) mod base64_bytes {
     pub use nodalia_base64::{decode_padded_blocks as decode, encode};
 
     pub fn serialize<S: Serializer>(data: &Arc<Vec<u8>>, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&encode(data))
+        s.collect_str(&nodalia_base64::display(data))
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<Vec<u8>>, D::Error> {
-        let text = String::deserialize(d)?;
-        decode(&text).map(Arc::new).ok_or_else(|| serde::de::Error::custom("bitmap data is not valid base64"))
+        struct Media;
+
+        impl serde::de::Visitor<'_> for Media {
+            type Value = Arc<Vec<u8>>;
+
+            fn expecting(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                out.write_str("a Base64 image or sound")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
+                decode(text).map(Arc::new).ok_or_else(|| E::custom("bitmap data is not valid base64"))
+            }
+        }
+
+        // Decode borrowed JSON text or the deserializer's temporary unescaped
+        // buffer before it expires. Neither path needs an extra owned String.
+        d.deserialize_str(Media)
     }
 }
 
@@ -219,6 +234,42 @@ mod tests {
             saved["png"] = serde_json::Value::from(bad);
             assert!(serde_json::from_value::<Bitmap>(saved.clone()).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn embedded_media_streams_to_json_and_accepts_borrowed_or_escaped_input() -> Result<(), serde_json::Error> {
+        #[derive(Default)]
+        struct Output {
+            largest: usize,
+            bytes: Vec<u8>,
+        }
+
+        impl std::io::Write for Output {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.largest = self.largest.max(data.len());
+                self.bytes.extend_from_slice(data);
+                Ok(data.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let bytes: Vec<u8> = (0..=255).cycle().take(65_537).collect();
+        let image: Bitmap = serde_json::from_value(serde_json::json!({
+            "id": 8, "width": 1, "height": 1, "name": "sample", "png": base64_encode(&bytes)
+        }))?;
+        let mut output = Output::default();
+        serde_json::to_writer(&mut output, &image)?;
+        assert!(output.largest <= 1024);
+        assert_eq!(serde_json::from_slice::<Bitmap>(&output.bytes)?, image);
+        assert_eq!(serde_json::from_reader::<_, Bitmap>(&output.bytes[..])?, image);
+        let source = r#"{"id":2,"name":"cue","format":"wav","rate":8000,"channels":1,"frames":0,"data":"YQ==\nYg=="}"#;
+        let sound: crate::Sound = serde_json::from_str(source)?;
+        assert_eq!(sound.data.as_slice(), b"ab");
+        assert_eq!(serde_json::to_value(sound)?["data"], "YWI=");
+        Ok(())
     }
 
     #[test]
