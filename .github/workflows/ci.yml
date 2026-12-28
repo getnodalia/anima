@@ -32,6 +32,11 @@ jobs:
       tools: ""
       command: |
         cargo fmt --all -- --check
+        if ! cargo metadata --locked --format-version 1 > /dev/null; then
+          cargo metadata --format-version 1 > /dev/null
+          git diff -- Cargo.lock
+          exit 1
+        fi
         cargo test --workspace --locked
         cargo clippy --workspace --all-targets --locked -- -D warnings
 
