@@ -4,6 +4,10 @@ Category: Creator suite app (2D animation).
 Status: on the full Nodalia Design Language (Creator suite) as of 2026-11-15. Evidence: the
 pull request that moves the interface to NDL (light and dark screenshots there).
 
+## Account preferences
+
+Optional desktop sign-in opens the account page on the selected server. File transfers use the browser or a synced folder. No live co-editing is added.
+
 ## Current state
 
 Pure-Rust 2D animation studio (egui/eframe 0.37, wgpu), MIT OR Apache-2.0. Every name is Ánima's
