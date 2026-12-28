@@ -6,6 +6,8 @@ milestone ends with a green tree: build, tests, clippy, a `--screenshot` check a
 
 ## Honest status (2026-11-09, v0.1.0 early alpha)
 
+Recovery documents, metadata and installed plug-ins use private Foundation writes. A restart can ignore interrupted writes and still open the last complete copy.
+
 Streaming WAV headers and PCM sample blocks now delegate to `nodalia_audio::wav_stream`;
 Ánima retains mixing, frame-range limits, temporary-file cleanup and VFS writes.
 This integration depends on nodalia-libs #1962 and still requires hosted parity validation.
