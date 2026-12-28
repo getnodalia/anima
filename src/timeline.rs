@@ -2094,6 +2094,9 @@ fn fps_label(fps: f32) -> String {
 }
 
 fn header(app: &mut App, ui: &mut egui::Ui) {
+    // Keep full-size targets and labels. Compact only the gaps inside this toolbar
+    // so Arco Mono's wider readouts still fit beside the dock tabs.
+    ui.spacing_mut().item_spacing.x = (ui.spacing().item_spacing.x - 1.0).max(0.0);
     transport(app, ui);
     ui.add_space(4.0);
     let fps = app.s.doc.stage.fps;
