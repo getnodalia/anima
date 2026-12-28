@@ -18,7 +18,7 @@ rust-version = "1.95"
 nodalia-region = { git = "https://github.com/getnodalia/nodalia-design", rev = "52cb30424ba9668129deaf54a210c6ba4ea83802" }
 nodalia-video = { git = "https://github.com/getnodalia/foundation", rev = "c91e7e5d2081e94a5c8ac48e48ab00008a1842e7", default-features = false, features = ["screen-video"] }
 nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "d6ba152de9691955180f2938502ddbd010ef45ea" }
-nodalia-lottie = { git = "https://github.com/getnodalia/foundation", rev = "5cbd1543e9c006064904465d2503bbd223e7e3a6" }
+nodalia-lottie = { git = "https://github.com/getnodalia/foundation", rev = "1e50f846f86d6d09eaa3e4cfbb25e7c8b13ad16a" }
 anima-geom = { path = "crates/geom" }
 anima-doc = { path = "crates/doc" }
 anima-render = { path = "crates/render" }
@@ -32,7 +32,7 @@ anima-audio = { path = "crates/audio" }
 anima-gpu = { path = "crates/gpu" }
 anima-guide = { path = "crates/guide" }
 nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
-nodalia-base64 = { git = "https://github.com/getnodalia/foundation", rev = "42999566347b6d04c76c573ab829954d4942172e", version = "=1.0.0" }
+nodalia-base64 = { git = "https://github.com/getnodalia/foundation", rev = "cbae2ec818311543849bf802280f5a1e4efb43cc", version = "=1.0.0" }
 nodalia-html = { version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13", default-features = false }
 nodalia-audio = { git = "https://github.com/getnodalia/foundation", rev = "d273b8b6c97ffb4074e309ca30498376b15cd55e", default-features = false, features = ["decode", "pcm-encode"] }
 nodalia-gif = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
@@ -40,7 +40,7 @@ nodalia-gif = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd
 nodalia-apng-container = { package = "nodalia-image-codecs", version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "4199c47f5dc9f8dac749c4609a8aa132219036b1", default-features = false }
 nodalia-image-codecs = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
 nodalia-webp = { git = "https://github.com/getnodalia/foundation", rev = "5fecd8b44f86c7cf801944d5ea4142f16f1fe747" }
-nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "023ce570c97747dd4918678e8aa74306a493d581" }
+nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "1eaa2a2d4d6b5d914791d8f723e8d40bb2b6d58d" }
 nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "98a42a44e8260daa522c950fb3f2a79a62761b12", version = "=1.0.0" }
 # The GPU stage (ADR 0019) uses the wgpu that eframe's egui-wgpu brings, with the same
 # (default) features, so the tree keeps one wgpu build.

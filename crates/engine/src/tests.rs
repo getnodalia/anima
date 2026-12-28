@@ -2395,6 +2395,27 @@ fn lottie_export_writes_the_movie_and_asks_before_replacing() {
     assert_eq!(lottie["nm"], "walk");
     assert_eq!(lottie["op"].as_u64(), Some(u64::from(frames)));
     assert_eq!(lottie["layers"].as_array().unwrap().len() as u64, v["layers"].as_u64().unwrap(), "transparent by default");
+    // Same stem, exact same movie and report. Check the compressed package
+    // through the bounded dotLottie reader, including the overwrite guard.
+    let package = dir.join("walk.LOTTIE");
+    let request = json!({"path": package.display().to_string()});
+    let result = run(&mut s, "file.export_lottie", request.clone());
+    let bytes = std::fs::read(&package).unwrap();
+    assert_eq!(result["bytes"], bytes.len());
+    assert_eq!(result["notes"], v["notes"]);
+    assert_eq!(result["frames"], v["frames"]);
+    let parts = nodalia_lottie::zip::read_entries(&bytes).unwrap();
+    assert_eq!(parts.len(), 2);
+    assert_eq!(parts[0].0, "manifest.json");
+    let manifest: Value = serde_json::from_slice(&parts[0].1).unwrap();
+    assert_eq!(manifest["version"], "2");
+    assert_eq!(manifest["animations"][0]["id"], "main");
+    assert_eq!(manifest["initial"]["animation"], "main");
+    assert_eq!(parts[1].0, "a/main.json");
+    assert_eq!(parts[1].1, std::fs::read(&path).unwrap());
+    assert!(bytes.len() < parts[1].1.len());
+    assert!(s.execute("file.export_lottie", &request).is_err());
+    assert_eq!(std::fs::read(&package).unwrap(), bytes);
     // Replacing needs consent; ranges are checked.
     let p = json!({"path": path.display().to_string(), "from": 5, "to": 9, "background": true});
     assert!(s.execute("file.export_lottie", &p).is_err());
