@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 nodalia-palette.workspace = true
-nodalia-mime.workspace = true
+nodalia-base64.workspace = true
 anima-geom.workspace = true
 serde = { workspace = true, features = ["rc"] }
 # Bitmaps are decoded and encoded via nodalia-image-codecs.

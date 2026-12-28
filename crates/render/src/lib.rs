@@ -100,6 +100,15 @@ pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, Rende
         .map_err(|e| RenderError::Png(e.to_string()))
 }
 
+/// SVG and the HTML player use the same embedded PNG representation.
+/// Write the bytes into the destination to avoid an intermediate Base64 string.
+fn append_png_uri(dest: &mut String, png: &[u8]) {
+    const PREFIX: &str = "data:image/png;base64,";
+    dest.reserve(PREFIX.len() + png.len().div_ceil(3) * 4);
+    dest.push_str(PREFIX);
+    nodalia_base64::append(dest, png);
+}
+
 /// Where and how to draw.
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -1008,6 +1017,19 @@ mod tests {
     use anima_doc::{ElementId, LayerId, sample};
     use anima_geom::Path;
     use std::sync::Arc;
+
+    #[test]
+    fn png_data_uris_append_without_changing_markup() {
+        let mut svg = String::from(r#"<image href=""#);
+        append_png_uri(&mut svg, b"\x89PNG");
+        svg.push_str(r#""/>"#);
+        assert_eq!(svg, r#"<image href="data:image/png;base64,iVBORw=="/>"#);
+        for (bytes, expected) in [(b"".as_slice(), ""), (b"\x89P", "iVA="), (b"\x89PN", "iVBO")] {
+            let mut uri = String::new();
+            append_png_uri(&mut uri, bytes);
+            assert_eq!(uri, format!("data:image/png;base64,{expected}"));
+        }
+    }
 
     fn item(path: Path, fill: Paint) -> DisplayItem {
         DisplayItem {

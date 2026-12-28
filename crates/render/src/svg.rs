@@ -177,13 +177,14 @@ fn draw(item: &DisplayItem, d: &str, clip: &str, body: &mut String, defs: &mut S
         if let Some((x, y, w, h, png)) = bake(item) {
             let _ = write!(
                 body,
-                "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{}\"{clip}/>",
+                "<image x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"none\" href=\"",
                 num(x),
                 num(y),
                 num(w),
-                num(h),
-                anima_doc::base64_encode(&png)
+                num(h)
             );
+            crate::append_png_uri(body, &png);
+            let _ = write!(body, "\"{clip}/>");
         }
     } else if let Some(fill) = &item.fill
         && let Some(paint) = paint_attr(fill, &item.transform, &item.color, defs, grad, item.image.as_ref().map(|px| (px, item.smooth)), images)
@@ -506,13 +507,9 @@ fn paint_attr(
                     let png = crate::encode_png(px.width, px.height, &px.rgba).ok()?;
                     let id = format!("img{}", images.len());
                     let look = if smooth { "" } else { " image-rendering=\"pixelated\"" };
-                    let _ = write!(
-                        defs,
-                        "<image id=\"{id}\" width=\"{}\" height=\"{}\"{look} href=\"data:image/png;base64,{}\"/>",
-                        px.width,
-                        px.height,
-                        anima_doc::base64_encode(&png)
-                    );
+                    let _ = write!(defs, "<image id=\"{id}\" width=\"{}\" height=\"{}\"{look} href=\"", px.width, px.height);
+                    crate::append_png_uri(defs, &png);
+                    defs.push_str("\"/>");
                     images.push((key, smooth, id.clone()));
                     id
                 }

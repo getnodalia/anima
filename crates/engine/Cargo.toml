@@ -16,6 +16,7 @@ anima-svg.workspace = true
 anima-text.workspace = true
 anima-plugins.workspace = true
 nodalia-anima-format.workspace = true
+nodalia-lottie.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

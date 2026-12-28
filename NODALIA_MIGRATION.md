@@ -64,6 +64,11 @@ NDL colours rather than the Creator dialog frame.
 
 ## Reusable Nodalia components
 
+Bitmap data uses Foundation’s `nodalia-base64` in both directions. Reading accepts
+ASCII whitespace and independently padded groups. Saving writes canonical Base64.
+SVG and HTML export append embedded PNGs directly into their output strings.
+Audio and XFL use Foundation XML 1.0 directly, with no XML compatibility patch.
+
 getnodalia/foundation (vendored crates, fonts, reusable workflows); nodalia-design
 (`nodalia-update`, `nodalia-theme`, the DMG background tool); nodalix-icon-theme (the icon at
 Colloid size).
