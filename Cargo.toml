@@ -135,7 +135,7 @@ anima-guide.workspace = true
 # headless MCP server, so live and headless never drift.
 anima-cli = { path = "crates/cli" }
 # The AI assistant's chat, providers and MCP door, shared by the Nodalia apps (MIT OR Apache-2.0).
-nodalia-cloud-ui = { git = "https://github.com/getnodalia/nodalia-design", rev = "bc9979bd32c138ec56e7e36f586ac7efb4476243" }
+nodalia-cloud-ui = { git = "https://github.com/getnodalia/nodalia-design", rev = "cb29af750f03546e6056a7de9bfa78ca71e8e04b" }
 nodalia-assistant = { git = "https://github.com/getnodalia/nodalia-design", rev = "011120c7b1f10d776bd5383918013b0120861979", features = ["egui"] }
 # Release checks and in-place updates, shared by the Nodalia apps (MIT). Without its egui windows:
 # Ánima draws its own with the egui it already uses.
