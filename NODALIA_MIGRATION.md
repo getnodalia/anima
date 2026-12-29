@@ -6,6 +6,8 @@ pull request that moves the interface to NDL (light and dark screenshots there).
 
 ## Current state
 
+Screen Video stills use Foundation for tag scanning, zlib decoding and pixel conversion. Ánima supplies the scan and bitmap limits and labels unsupported codecs. The XFL and dotLottie adapters share Foundation 781e5761. The independent miniz_oxide fixture writer is test-only in the Screen Video adapter.
+
 Pure-Rust 2D animation studio (egui/eframe 0.37, wgpu), MIT OR Apache-2.0. Every name is Ánima's
 (`anima`, `dev.danielmiguelt.Anima`). Cargo git dependencies come from getnodalia/foundation (the shared libraries at
 `vendor/craft-libs/pin-f0f4758`) and nodalia-design (`nodalia-update`). CI calls Foundation's
