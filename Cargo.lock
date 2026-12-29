@@ -332,6 +332,7 @@ dependencies = [
  "anima-xfl",
  "miniz_oxide 0.9.1",
  "nodalia-anima-format",
+ "nodalia-atomic",
  "nodalia-gif",
  "nodalia-image-codecs 0.1.0 (git+https://github.com/getnodalia/foundation?rev=4199c47f5dc9f8dac749c4609a8aa132219036b1)",
  "nodalia-image-codecs 0.1.0 (git+https://github.com/getnodalia/foundation?rev=7d584fd1c6d974f2728edf467a9582f923c1cf13)",
@@ -385,6 +386,7 @@ dependencies = [
 name = "anima-plugins"
 version = "0.8.0"
 dependencies = [
+ "nodalia-atomic",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -2946,6 +2948,14 @@ dependencies = [
  "nodalia-theme",
  "serde_json",
  "ureq",
+]
+
+[[package]]
+name = "nodalia-atomic"
+version = "1.0.0"
+source = "git+https://github.com/getnodalia/foundation?rev=f4988fbaea19a2e9d1e0fe98a61f7aec0aa92b51#f4988fbaea19a2e9d1e0fe98a61f7aec0aa92b51"
+dependencies = [
+ "rustix 1.1.5",
 ]
 
 [[package]]

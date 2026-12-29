@@ -15,6 +15,7 @@ repository = "https://github.com/getnodalia/anima"
 rust-version = "1.95"
 
 [workspace.dependencies]
+nodalia-atomic = { git = "https://github.com/getnodalia/foundation", rev = "f4988fbaea19a2e9d1e0fe98a61f7aec0aa92b51", version = "=1.0.0" }
 nodalia-region = { git = "https://github.com/getnodalia/nodalia-design", rev = "52cb30424ba9668129deaf54a210c6ba4ea83802" }
 nodalia-video = { git = "https://github.com/getnodalia/foundation", rev = "c91e7e5d2081e94a5c8ac48e48ab00008a1842e7", default-features = false, features = ["screen-video"] }
 nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "d6ba152de9691955180f2938502ddbd010ef45ea" }

@@ -240,12 +240,7 @@ fn read_module(path: &Path, max: usize) -> Result<Vec<u8>> {
 fn write_atomic(folder: &Path, dest: &Path, bytes: &[u8]) -> Result<()> {
     let io = |e: std::io::Error| Error::Io(format!("can't write to the plug-ins folder {}: {e}", folder.display()));
     std::fs::create_dir_all(folder).map_err(io)?;
-    let tmp = dest.with_extension("wasm.part");
-    std::fs::write(&tmp, bytes).map_err(io)?;
-    std::fs::rename(&tmp, dest).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        io(e)
-    })
+    nodalia_atomic::WriteOptions::private().atomic_write(dest, bytes).map_err(io)
 }
 
 fn canon(p: &Path) -> PathBuf {
@@ -259,4 +254,23 @@ fn same_file(a: &Path, b: &Path) -> bool {
 /// Whether `file` sits directly in `folder`.
 fn in_folder(file: &Path, folder: &Path) -> bool {
     file.parent().is_some_and(|p| canon(p) == canon(folder))
+}
+
+#[cfg(test)]
+mod publication_tests {
+    use super::*;
+    #[test]
+    fn installing_an_update_leaves_a_preexisting_partial_file_alone() -> std::io::Result<()> {
+        let root = std::env::temp_dir().join(format!("anima-plugin-save-{}", std::process::id()));
+        std::fs::create_dir(&root)?;
+        let dest = root.join("example.wasm");
+        let partial = root.join("example.wasm.part");
+        std::fs::write(&partial, b"other writer")?;
+        write_atomic(&root, &dest, b"first").map_err(std::io::Error::other)?;
+        write_atomic(&root, &dest, b"updated").map_err(std::io::Error::other)?;
+        assert_eq!(std::fs::read(dest)?, b"updated");
+        assert_eq!(std::fs::read(partial)?, b"other writer");
+        assert_eq!(std::fs::read_dir(&root)?.count(), 2);
+        std::fs::remove_dir_all(root)
+    }
 }

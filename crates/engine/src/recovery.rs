@@ -10,8 +10,8 @@
 //!   the lock when the process dies, however it dies, so "locked" means "alive" and an
 //!   unlockable-free file means "left behind by a session that didn't close cleanly".
 //!
-//! Writes are atomic: each file goes to `<name>.tmp`, is flushed to disk and renamed over the
-//! old one, so a crash mid-write leaves the previous autosave intact. Recovery files only ever
+//! Each save uses an exclusive sibling and publishes a complete file after flushing.
+//! Older `.tmp` files are ignored during recovery. Recovery files only ever
 //! live in the recovery folder under a validated session id, and [`write`] refuses a target
 //! that is the user's own document, so autosave never writes over the user's file.
 //!
@@ -23,7 +23,6 @@ use anima_doc::Document;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::fs::{File, OpenOptions};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use web_time::{Instant, SystemTime, UNIX_EPOCH};
@@ -136,24 +135,10 @@ pub fn document_path(dir: &Path, id: &str) -> PathBuf {
     file(dir, id, "anima")
 }
 
-/// Writes `bytes` to `path` atomically: a temp file beside it, flushed to disk, renamed over it.
+/// Publish a private recovery file without following a final symbolic link.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    let result = (|| -> std::io::Result<()> {
-        {
-            // Closed before the rename (Windows can't rename an open file).
-            let mut f = File::create(&tmp)?;
-            f.write_all(bytes)?;
-            f.sync_all()?;
-        }
-        std::fs::rename(&tmp, path)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    Ok(result?)
+    nodalia_atomic::WriteOptions::private().atomic_write(path, bytes)?;
+    Ok(())
 }
 
 /// Same file, after resolving links and `..` where the file exists.
@@ -517,6 +502,24 @@ mod tests {
         assert!(write(&dir, "../evil", &Document::default(), &RecoveryMeta::default()).is_err());
         assert!(load(&dir, "..\\evil").is_err());
         assert!(discard(&dir, "a/b").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn recovery_is_private_and_never_redirects_the_metadata_write() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let dir = tmp("private");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = document_path(&dir, "s1");
+        std::fs::write(&path, b"legacy").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_atomic(&path, b"copy").unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o077, 0);
+        let meta = dir.join("s1.json");
+        symlink(&path, &meta).unwrap();
+        assert!(write_atomic(&meta, b"misdirected").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"copy");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
