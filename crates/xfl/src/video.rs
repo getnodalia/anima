@@ -25,16 +25,6 @@ pub enum Video {
     Unreadable(String),
 }
 
-fn u24(d: &[u8], at: usize) -> Option<usize> {
-    let b = d.get(at..at.checked_add(3)?)?;
-    Some((usize::from(b[0]) << 16) | (usize::from(b[1]) << 8) | usize::from(b[2]))
-}
-
-fn u32_be(d: &[u8], at: usize) -> Option<usize> {
-    let b = d.get(at..at.checked_add(4)?)?;
-    usize::try_from(u32::from_be_bytes([b[0], b[1], b[2], b[3]])).ok()
-}
-
 /// The FLV codec ids, by name (FLV specification, `VIDEODATA`).
 fn codec_name(id: u8) -> &'static str {
     match id {
@@ -52,7 +42,7 @@ fn codec_name(id: u8) -> &'static str {
 /// Reads a video's data: an FLV file's first Screen Video key frame, else the format's name.
 pub fn read(data: &[u8]) -> Video {
     if data.starts_with(b"FLV") {
-        return flv(data).unwrap_or_else(|| Video::Unreadable("a damaged FLV file".into()));
+        return flv(data);
     }
     let name = if data.get(4..8) == Some(b"ftyp") {
         "MPEG-4 or QuickTime video"
@@ -66,39 +56,21 @@ pub fn read(data: &[u8]) -> Video {
     Video::Unreadable(name.into())
 }
 
-/// The first video tag of an FLV file. `None` when the file is cut short or lies.
-fn flv(data: &[u8]) -> Option<Video> {
-    // Header: "FLV", version, flags, header size; then the size of the tag before (0).
-    let mut at = u32_be(data, 5)?.checked_add(4)?;
-    for _ in 0..MAX_TAGS {
-        // Tag: type, data size (24 bits), time stamp (24 + 8 bits), stream id (24 bits).
-        let kind = *data.get(at)?;
-        let size = u24(data, at + 1)?;
-        let body = data.get(at.checked_add(11)?..at.checked_add(11)?.checked_add(size)?)?;
-        if kind & 0x1f == 9 {
-            let first = *body.first()?;
-            let (frame_type, codec) = (first >> 4, first & 0x0f);
-            if codec != 3 {
-                return Some(Video::Unreadable(format!("FLV, {}", codec_name(codec))));
-            }
-            if frame_type != 1 {
-                return Some(Video::Unreadable("FLV, Screen Video starting without a key frame".into()));
-            }
-            return Some(screen_video(body.get(1..)?).unwrap_or_else(|| Video::Unreadable("FLV, damaged Screen Video".into())));
-        }
-        // The next tag, after this one's trailing size.
-        at = at.checked_add(11)?.checked_add(size)?.checked_add(4)?;
-    }
-    Some(Video::Unreadable("FLV with no video frame near its start".into()))
-}
-
-/// A Screen Video key frame (SWF specification, `SCREENVIDEOPACKET`): block and image sizes,
-/// then every block bottom row first, left to right, each a 16-bit size and zlib-compressed BGR
-/// pixels, bottom row first. A key frame has every block.
-fn screen_video(p: &[u8]) -> Option<Video> {
-    let max_rgba_bytes = (MAX_BITMAP_EDGE as usize).checked_mul(MAX_BITMAP_EDGE as usize)?.checked_mul(4)?;
-    let frame = nodalia_video::screen_video::decode_keyframe(p, MAX_BITMAP_EDGE, max_rgba_bytes)?;
-    Some(Video::Frame { width: frame.width, height: frame.height, rgba: frame.rgba })
+// The shared reader owns tag framing, the block budget and colour conversion.
+// Keep UI labels and the document's bitmap limits here.
+fn flv(data: &[u8]) -> Video {
+    use nodalia_video::screen_video::{Frame, PreviewError, flv_preview};
+    let edge = MAX_BITMAP_EDGE as usize;
+    let limit = edge.saturating_mul(edge).saturating_mul(4);
+    let issue = match flv_preview(data, MAX_TAGS, MAX_BITMAP_EDGE, limit) {
+        Ok(Frame { width, height, rgba }) => return Video::Frame { width, height, rgba },
+        Err(PreviewError::Codec(codec)) => format!("FLV, {}", codec_name(codec)),
+        Err(PreviewError::NotKeyframe) => "FLV, Screen Video starting without a key frame".into(),
+        Err(PreviewError::Picture) => "FLV, damaged Screen Video".into(),
+        Err(PreviewError::Container) => "a damaged FLV file".into(),
+        Err(PreviewError::ScanLimit) => "FLV with no video frame near its start".into(),
+    };
+    Video::Unreadable(issue)
 }
 
 #[cfg(test)]
@@ -186,5 +158,34 @@ pub(crate) mod tests {
         let mut lying = good.clone();
         lying[14..17].copy_from_slice(&[0xff, 0xff, 0xff]);
         assert!(matches!(read(&lying), Video::Unreadable(_)));
+    }
+
+    #[test]
+    fn screen_preview_respects_the_tag_limit_and_block_boundaries() {
+        use nodalia_video::screen_video::{PreviewError, flv_preview};
+        let mut movie = screen_flv(8, 8, 16, |x, y| [x as u8, y as u8, 7]);
+        assert_eq!(flv_preview(&movie, 1, 8, 256), Err(PreviewError::ScanLimit));
+        assert_eq!(flv_preview(&movie, 2, 8, 255), Err(PreviewError::Picture));
+        assert!(flv_preview(&movie, 2, 8, 256).is_ok());
+        let tag = 13 + 11 + 4 + 4;
+        let payload = tag + 11;
+        movie[payload] = 0x23;
+        assert_eq!(read(&movie), Video::Unreadable("FLV, Screen Video starting without a key frame".into()));
+        movie[payload] = 0x13;
+        let trailer = movie.len() - 4;
+        movie[trailer - 1] ^= 1;
+        assert_eq!(read(&movie), Video::Unreadable("FLV, damaged Screen Video".into()));
+        movie[trailer - 1] ^= 1;
+        // A byte outside the packet may be ignored, but counting it inside
+        // the zlib block must never produce a preview of a damaged file.
+        movie.insert(trailer, 0);
+        let len = trailer + 1 - payload;
+        movie[tag + 1..tag + 4].copy_from_slice(&(len as u32).to_be_bytes()[1..]);
+        movie[trailer + 1..].copy_from_slice(&((len + 11) as u32).to_be_bytes());
+        assert!(matches!(read(&movie), Video::Frame { .. }));
+        movie[payload + 5..payload + 7].copy_from_slice(&((len - 7) as u16).to_be_bytes());
+        assert_eq!(read(&movie), Video::Unreadable("FLV, damaged Screen Video".into()));
+        movie[5..9].copy_from_slice(&8u32.to_be_bytes());
+        assert_eq!(read(&movie), Video::Unreadable("a damaged FLV file".into()));
     }
 }
