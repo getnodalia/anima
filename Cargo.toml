@@ -41,7 +41,7 @@ nodalia-gif = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd
 nodalia-apng-container = { package = "nodalia-image-codecs", version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "4199c47f5dc9f8dac749c4609a8aa132219036b1", default-features = false }
 nodalia-image-codecs = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
 nodalia-webp = { git = "https://github.com/getnodalia/foundation", rev = "5fecd8b44f86c7cf801944d5ea4142f16f1fe747" }
-nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "b88837d9a7882942a41e41cf898d1a6671d992e7" }
+nodalia-xfl = { git = "https://github.com/getnodalia/foundation", rev = "dbc47c1f59c89464f8b7da4c6f06010499b7926b" }
 nodalia-xml = { git = "https://github.com/getnodalia/foundation", rev = "98a42a44e8260daa522c950fb3f2a79a62761b12", version = "=1.0.0" }
 # The GPU stage (ADR 0019) uses the wgpu that eframe's egui-wgpu brings, with the same
 # (default) features, so the tree keeps one wgpu build.

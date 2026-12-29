@@ -250,6 +250,27 @@ frames 12, 30 and 48) with hairlines: onion ±5 outlines **17.1 ms** against 14.
   table in step. The GPU stage's are `BUDGETS` in `crates/gpu/examples/gpu_bench.rs`
   (`--check`; the CLI has no GPU).
 
+## XFL contour assembly (2026-12-29, M4)
+
+Median of nine alternating release runs on one Mac. Each timed run builds all fill and
+stroke paths for one synthetic shape, including construction of the new style index.
+The old path scans the edges per style and searches used links at every shared vertex.
+Input generation, XML parsing, painting and disk I/O are outside the measurement.
+
+| Triangles | Styles | Vertices | Previous | Indexed |
+|---:|---:|---|---:|---:|
+| 25 | 1 | shared | 3.7 µs | 4.7 µs |
+| 8,000 | 1 | shared | 24.78 ms | 1.28 ms |
+| 16,000 | 1 | shared | 100.67 ms | 2.70 ms |
+| 16,000 | 1 | separate | 3.79 ms | 3.76 ms |
+| 16,000 | 1,600 | separate | 25.98 ms | 4.39 ms |
+
+For each triangle, use one run from (0,0) to (1,0) to (1,1) and back. For separate
+vertices, translate triangle i by 2i on x. Use the same stroke and right fill index,
+cycling from 1 through the style count. Compare all path commands before timing.
+Another 1,000 seeded sets of lines and quadratics, including near-coincident points,
+also matched the previous command sequences. Small shapes pay for the index.
+
 ## Animated PNG and WebP (2026-11-11, ADR 0063)
 
 The sample, all 48 frames, release build, Windows 10, 32 threads

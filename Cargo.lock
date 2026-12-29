@@ -3239,7 +3239,7 @@ dependencies = [
 [[package]]
 name = "nodalia-xfl"
 version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=b88837d9a7882942a41e41cf898d1a6671d992e7#b88837d9a7882942a41e41cf898d1a6671d992e7"
+source = "git+https://github.com/getnodalia/foundation?rev=dbc47c1f59c89464f8b7da4c6f06010499b7926b#dbc47c1f59c89464f8b7da4c6f06010499b7926b"
 dependencies = [
  "nodalia-codepage",
  "nodalia-inflate",
