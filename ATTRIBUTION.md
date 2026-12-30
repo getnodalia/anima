@@ -53,7 +53,7 @@ here.
 
 | Font (embedded at build time) | Use | Author | Licence |
 |---|---|---|---|
-| Inter (variable, unmodified; compiled in through `nodalia-typography` from nodalia-design) | UI prose (primary) | The Inter Project Authors (Rasmus Andersson) | SIL OFL 1.1, text in `nodalia_typography::INTER_LICENCE` |
+| Nodalia Arco Regular and SemiBold, Nodalia Arco Mono, and their Korean, Arabic and Armenian companions (compiled in through `nodalia-arco` from nodalia-design) | UI prose and UI data: timeline, readouts, values, shortcuts (primary) | Nodalia contributors | SIL OFL 1.1, text in `nodalia_arco::LICENCE` |
 | JetBrains Mono Regular | UI data: timeline, readouts, values, shortcuts (primary) | The JetBrains Mono Project Authors | SIL OFL 1.1, shipped as `OFL-JetBrainsMono.txt` |
 | Noto Sans Georgian (variable) | Fallback face for Georgian (`Geor` in craft-fonts) | The Noto Project Authors | SIL OFL 1.1, shipped as `OFL-noto-sans-georgian.txt` |
 

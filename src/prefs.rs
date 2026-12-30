@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// Which typeface a text role uses.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FontChoice {
-    /// The fonts Ánima bundles (Inter / JetBrains Mono, or egui's defaults).
+    /// The fonts Ánima bundles (Nodalia Arco / Arco Mono).
     #[default]
     Bundled,
     /// A font family installed on this computer.
