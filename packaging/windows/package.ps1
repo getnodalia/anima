@@ -9,7 +9,7 @@
                                                      anima-portable marker (ADR 0094)
     anima-<version>-windows-<arch>-symbols.zip    anima.pdb + anima_cli.pdb (optional, for profilers)
 
-  The installer registers .anima (Ánima is its default app) and offers Ánima under
+  The installer registers .ani (Ánima is its default app) and offers Ánima under
   "Open with" for .fla and .xfl. The binaries link the C runtime statically (+crt-static), so
   neither the MSI nor the portable zip needs the Visual C++ redistributable. Signing is
   delegated to sign.ps1, which warns and leaves files unsigned when no signing secrets are set.

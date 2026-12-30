@@ -1,7 +1,7 @@
 //! Ánima desktop app.
 //!
 //! ```text
-//! anima [file.anima] [--screenshot out.png] [--renderer wgpu|gl] [--open <panel>]
+//! anima [file.ani] [--screenshot out.png] [--renderer wgpu|gl] [--open <panel>]
 //!          [--theme dark|light|high-contrast] [--scale <percent>] [--lang <code>|auto|pseudo]
 //! anima --version
 //! ```
@@ -338,7 +338,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
 /// `--help` (the console's text, in English).
 #[cfg(not(target_arch = "wasm32"))]
 // i18n-exempt: the --help console text
-const HELP: &str = "anima [file.anima|file.fla|file.xfl] [--version] [--screenshot out.png [--shot-width <px>]] [--renderer gl|wgpu|vulkan|dx12|metal] [--theme graphite|high-contrast] [--scale <percent>] [--lang <code>|auto|pseudo] [--control <port>] [--mcp] [--open palette|shortcuts|helpbone|lastscene|start|drop|droplibrary|select|selectzoom|about|files|confirm|transform|shapecommands|expandfill|softenfill|origins|pivot|layeropacity|points|merge|rawparts|rawedit|rawsub|rawpoints|rawsnap|rulers|editguides|editgrid|symboledit|groups|combine|nineslice|nineslicedit|brush|brushing|polystar|paintinside|drawingedit|shapeenvelope|brushlibrary|brushcurve|paintbrush|eraser|erasing|erasemerge|tiltbrush|eyedropper|pen|frames|span|bucket|tlzoom|tlwide|motion|motionspan|motionpath|motionpoints|motionedit|motionpins|motionpinsspan|hints|hintsend|camera|cameraview|bones|springbones|shapebones|shapeweights|mixedbones|layerdepth|layerdepthview|filters|strokes|prefs|licenses|zoom|recovery|plugins|actions|script|scriptproblems|testmovie|testmovieinside|testscript|textfields|testtext|richtext|softmask|pathtext|button|testhits|exporthtml|publish|publishreport|publishanim|sound|envelope|ease|easepreset|plugineases|pluginexport|pluginexportwindow|library|librarymenu|libraryfolders|colour|layerprops|frameview|layercolour|timelinepolish|dock|dockicons|floattabs|docknarrow|workspaces|animator|designer|gradient|gradientbucket|swatches|swatchpanel]\n\
+const HELP: &str = "anima [file.ani|file.fla|file.xfl] [--version] [--screenshot out.png [--shot-width <px>]] [--renderer gl|wgpu|vulkan|dx12|metal] [--theme graphite|high-contrast] [--scale <percent>] [--lang <code>|auto|pseudo] [--control <port>] [--mcp] [--open palette|shortcuts|helpbone|lastscene|start|drop|droplibrary|select|selectzoom|about|files|confirm|transform|shapecommands|expandfill|softenfill|origins|pivot|layeropacity|points|merge|rawparts|rawedit|rawsub|rawpoints|rawsnap|rulers|editguides|editgrid|symboledit|groups|combine|nineslice|nineslicedit|brush|brushing|polystar|paintinside|drawingedit|shapeenvelope|brushlibrary|brushcurve|paintbrush|eraser|erasing|erasemerge|tiltbrush|eyedropper|pen|frames|span|bucket|tlzoom|tlwide|motion|motionspan|motionpath|motionpoints|motionedit|motionpins|motionpinsspan|hints|hintsend|camera|cameraview|bones|springbones|shapebones|shapeweights|mixedbones|layerdepth|layerdepthview|filters|strokes|prefs|licenses|zoom|recovery|plugins|actions|script|scriptproblems|testmovie|testmovieinside|testscript|textfields|testtext|richtext|softmask|pathtext|button|testhits|exporthtml|publish|publishreport|publishanim|sound|envelope|ease|easepreset|plugineases|pluginexport|pluginexportwindow|library|librarymenu|libraryfolders|colour|layerprops|frameview|layercolour|timelinepolish|dock|dockicons|floattabs|docknarrow|workspaces|animator|designer|gradient|gradientbucket|swatches|swatchpanel]\n\
      --renderer   the window's graphics (also ANIMA_RENDERER); default automatic, falling back to OpenGL\n\
      --open       shows a panel at start (handy with --screenshot for visual checks)\n\
      --shot-width scales the screenshot down to this width (the user guide's pictures)\n\
@@ -486,18 +486,15 @@ mod args_tests {
     /// argument, spaces and all; it opens through `file.open`, as File › Open does.
     #[test]
     fn a_double_clicked_document_arrives_on_the_command_line_and_opens() {
-        for path in [
-            r"C:\Users\Ana Lima\My Films\walk cycle.anima",
-            "/home/ana/Films/old scene.fla",
-            "/home/ana/Films/Scene/DOMDocument.xfl",
-            "relative.anima",
-        ] {
+        for path in
+            [r"C:\Users\Ana Lima\My Films\walk cycle.ani", "/home/ana/Films/old scene.fla", "/home/ana/Films/Scene/DOMDocument.xfl", "relative.ani"]
+        {
             assert_eq!(parse(&[path]).file, Some(PathBuf::from(path)), "{path}");
         }
         // The process serial number older macOS added is not a file.
         assert_eq!(parse(&["-psn_0_1234567"]).file, None);
-        let a = parse(&["walk.anima", "--screenshot", "shots/x.png", "--open", "testmovie"]);
-        assert_eq!((a.file, a.shot, a.open.as_deref()), (Some(PathBuf::from("walk.anima")), Some(PathBuf::from("shots/x.png")), Some("testmovie")));
+        let a = parse(&["walk.ani", "--screenshot", "shots/x.png", "--open", "testmovie"]);
+        assert_eq!((a.file, a.shot, a.open.as_deref()), (Some(PathBuf::from("walk.ani")), Some(PathBuf::from("shots/x.png")), Some("testmovie")));
         assert!(parse_args(["--scale".to_string(), "lots".to_string()]).is_err());
         assert!(parse_args(["--screenshot".to_string()]).is_err());
         assert_eq!(parse(&["--screenshot", "a.png", "--shot-width", "1200"]).look.shot_width, Some(1200));
@@ -511,7 +508,7 @@ mod args_tests {
         // And the file opens: the session starts with it, not the sample.
         let dir = std::env::temp_dir().join(format!("anima-shell-args-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("walk cycle.anima");
+        let path = dir.join("walk cycle.ani");
         let mut s = Session::new(anima_engine::doc::sample::interactive());
         s.execute("file.save", &serde_json::json!({"path": path.display().to_string()})).unwrap();
         let file = parse(&[&path.display().to_string()]).file;
@@ -519,10 +516,10 @@ mod args_tests {
         assert_eq!(opened.path.as_deref(), Some(path.as_path()));
         assert!(opened.doc == s.doc, "the document on the command line, not the sample");
         // A file that isn't there: the sample, never a crash.
-        let (fallback, said) = open_session(Some(&dir.join("missing.anima")));
+        let (fallback, said) = open_session(Some(&dir.join("missing.ani")));
         assert!(fallback.path.is_none());
         // #226: and the window says why (a release build has no console to print it on).
-        assert!(matches!(&said, Opened::Failed(name, why) if name == "missing.anima" && !why.is_empty()), "{said:?}");
+        assert!(matches!(&said, Opened::Failed(name, why) if name == "missing.ani" && !why.is_empty()), "{said:?}");
         // An Animate document double-clicked or opened with Ánima imports, with its report.
         let xfl = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/xfl/tests/corpus/shapes/shapes.xfl");
         let (imported, said) = open_session(Some(&xfl));

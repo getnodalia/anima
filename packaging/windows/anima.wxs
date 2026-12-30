@@ -51,7 +51,7 @@
     <Property Id="AnimaVersion" Value="$(var.DisplayVersion)" />
 
     <!-- Finish page: say where to find the app, and offer to start it (ticked by default). -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Ánima $(var.DisplayVersion) is installed. You can start it any time from the Start menu, or by opening an .anima file." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Ánima $(var.DisplayVersion) is installed. You can start it any time from the Start menu, or by opening an .ani file." />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Ánima" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#AnimaExe]" />
@@ -71,12 +71,14 @@
           <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Ánima" Description="Ánima 2D animation studio" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="AnimaIcon.exe" IconIndex="0" />
         </File>
 
-        <!-- .anima: Ánima's own format; Ánima is its default app. -->
+        <!-- .ani: Ánima's own format; Ánima is its default app. Windows' animated cursors share the
+             extension; they are chosen by path in the mouse settings, which this does not change. -->
         <ProgId Id="Anima.Document" Description="Ánima Document" Icon="AnimaExe" IconIndex="0">
-          <Extension Id="anima" ContentType="application/x-anima">
+          <Extension Id="ani" ContentType="application/x-anima">
             <Verb Id="open" Command="Open" TargetFile="AnimaExe" Argument="&quot;%1&quot;" />
           </Extension>
-          <!-- Documents saved before Ánima had its own name: the same format -->
+          <!-- Documents saved with the earlier extensions: the same format -->
+          <Extension Id="anima" ContentType="application/x-anima" />
           <!-- The open verb above already registers Anima.Document's command; a second one is a
                duplicate registry row. -->
           <Extension Id="anicraft" ContentType="application/x-anicraft" />
@@ -91,6 +93,7 @@
         <!-- The "Open with" app list and the Run dialog (Win+R "anima"). -->
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\anima.exe" Name="FriendlyAppName" Value="Ánima" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\anima.exe\shell\open\command" Value="&quot;[#AnimaExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\anima.exe\SupportedTypes" Name=".ani" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\anima.exe\SupportedTypes" Name=".anima" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\anima.exe\SupportedTypes" Name=".anicraft" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\anima.exe\SupportedTypes" Name=".fla" Value="" Type="string" />

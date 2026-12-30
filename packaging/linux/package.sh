@@ -8,7 +8,7 @@
 #   $DIST/anima-<version>-linux-<arch>.tar.gz          plain FHS-style tree (bin/, share/), portable
 #
 # Every format installs the desktop entry, the AppStream metainfo, the hicolor icons and the
-# MIME types (.anima is Ánima's; .fla and .xfl open as an untitled import).
+# MIME types (.ani is Ánima's; .fla and .xfl open as an untitled import).
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
 #

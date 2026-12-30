@@ -200,7 +200,7 @@ The Library takes:
 * **SVG drawings**, which become one graphic symbol named after the file.
 
 **File › Import › Import to Stage…** (**Ctrl+R**) adds the file to the Library and places it
-on the stage as well. Images and sounds are stored inside your `.anima` file, so the
+on the stage as well. Images and sounds are stored inside your `.ani` file, so the
 document stays complete if you move it. See [Images and sound](images-and-sound.md) for more.
 
 ## Sounds in symbols

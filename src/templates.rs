@@ -319,7 +319,7 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
             // Where it goes, and what it replaces.
             let target = cmds_template::template_path(&folder, d.category.trim(), d.name.trim());
             match &target {
-                Ok(p) if p.is_file() => ui.label(
+                Ok(p) if cmds_template::existing_template(p).is_some() => ui.label(
                     text(
                         Type::Caption,
                         tr!("A template called “{name}” is in this category already: saving asks to replace it.", name = d.name.trim()),
@@ -381,7 +381,7 @@ pub fn sample_user(app: &mut App) {
     ];
     app.templates.user.clear();
     for (name, category, doc) in samples {
-        let path = PathBuf::from(format!("{category}/{name}.anima"));
+        let path = PathBuf::from(format!("{category}/{name}.ani"));
         if let Some(png) = picture_png(&doc) {
             app.templates.seeded.insert(path.display().to_string(), png);
         }

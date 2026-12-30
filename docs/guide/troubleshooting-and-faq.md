@@ -142,9 +142,9 @@ damaged preferences file never stops Ánima from starting: it falls back to the 
 
 ## Opening files from the desktop
 
-* **Windows and Linux**: double-click a `.anima` file. `.fla` and `.xfl` files are offered under
+* **Windows and Linux**: double-click a `.ani` file. `.fla` and `.xfl` files are offered under
   **Open with**. You can also drop any of them on the Ánima window.
-* **macOS**: double-click a `.anima`, `.fla` or `.xfl` in Finder, drop it on Ánima's Dock
+* **macOS**: double-click a `.ani`, `.fla` or `.xfl` in Finder, drop it on Ánima's Dock
   icon, or use **Open With › Ánima**, whether Ánima is running or not. If you have unsaved
   changes, Ánima asks first. This is new and still being checked on real Macs; if it doesn't
   work for you, use **File › Open…** and please report it.
@@ -222,7 +222,7 @@ a report after opening. Motion tweens from Animate files are not imported yet. S
 
 ### Can it save back to `.fla`?
 
-No. Ánima saves its own `.anima` format, and an opened Animate file comes in as a new,
+No. Ánima saves its own `.ani` format, and an opened Animate file comes in as a new,
 untitled document, so saving never overwrites the original.
 
 ### Can it export SWF?

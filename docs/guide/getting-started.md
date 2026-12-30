@@ -19,7 +19,7 @@ lists every build, with a `SHA256SUMS.txt` file so you can check what you downlo
 | Linux (x86_64 or ARM64) | `.AppImage`, `.deb`, `.rpm` or `.tar.gz` | The AppImage runs anywhere. Use the `.deb` on Debian and Ubuntu, and the `.rpm` on Fedora and openSUSE. |
 | FreeBSD | the `.tar.gz` | Unpack it anywhere. |
 
-Every installer sets Ánima up to open `.anima` documents. Animate's `.fla` and `.xfl`
+Every installer sets Ánima up to open `.ani` documents. Animate's `.fla` and `.xfl`
 files show Ánima under "Open with", but your default app for them doesn't change. The
 command-line tool, `anima-cli`, is installed alongside the app (see
 [Working headless](working-headless.md)).
@@ -28,7 +28,7 @@ command-line tool, `anima-cli`, is installed alongside the app (see
 
 The first time you start Ánima from an `.AppImage`, a small card at the bottom right offers to
 **Add to Menu**. Say yes and Ánima appears in your applications menu with its icon, and
-double-clicking a `.anima`, `.fla` or `.xfl` file opens it. Only your own data folder
+double-clicking a `.ani`, `.fla` or `.xfl` file opens it. Only your own data folder
 (`~/.local/share`) changes; nothing is installed for other users. **Not Now** puts the card away
 for good. Either way, **Preferences › About** has the button to add Ánima to the menu or
 remove it again. If you move the AppImage or an update replaces it, the menu follows the copy
@@ -147,7 +147,7 @@ the timeline header. Motion tweens, shape tweens and easing curves are in
 ## Save your work
 
 Choose **File › Save** (**Ctrl+S**). The first time, Ánima asks for a name and a place.
-Documents are saved as `.anima` files. Each one is a single file that holds everything,
+Documents are saved as `.ani` files. Each one is a single file that holds everything,
 including the images and sounds you imported. To save a copy under a new name, choose
 **File › Save As…** (**Ctrl+Shift+S**).
 

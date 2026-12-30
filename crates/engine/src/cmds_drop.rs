@@ -20,7 +20,7 @@ pub const MAX_DROPPED: usize = 64;
 /// What a dropped file is, by its name (and, for an XFL folder, what is inside it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropKind {
-    /// `.anima`, `.fla`, `.xfl` (or an XFL folder): opens as the document.
+    /// `.ani`, `.fla`, `.xfl` (or an XFL folder): opens as the document.
     Document,
     /// `.svg`.
     Drawing,
@@ -73,8 +73,7 @@ pub fn kind_of(path: &Path) -> DropKind {
 }
 
 /// The message for a file Ánima can't take.
-pub const UNSUPPORTED: &str =
-    "Ánima opens .anima, .fla and .xfl documents, and imports SVG drawings, PNG and JPEG images, and WAV, Ogg and MP3 sounds";
+pub const UNSUPPORTED: &str = "Ánima opens .ani, .fla and .xfl documents, and imports SVG drawings, PNG and JPEG images, and WAV, Ogg and MP3 sounds";
 
 /// What dropping a file of `kind` on `target` does.
 pub fn route(kind: DropKind, target: DropTarget) -> DropAction {

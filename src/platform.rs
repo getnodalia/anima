@@ -942,14 +942,14 @@ pub fn filters(cmd: &str) -> (&'static str, &'static [&'static str]) {
         "file.export_sprite_sheet" => (tr_noop!("PNG sprite sheet"), &["png"]),
         "file.export_video" => (tr_noop!("Video (WebM or MP4)"), &["webm", "mp4"]),
         // Opening also imports .fla archives and .xfl packages.
-        "file.open" => (tr_noop!("Documents"), &["anima", "anicraft", "fla", "xfl"]),
+        "file.open" => (tr_noop!("Documents"), &["ani", "anima", "anicraft", "fla", "xfl"]),
         "plugin.install" => (tr_noop!("WebAssembly plug-in"), &["wasm"]),
         "macro.run" | "macro.import" => (tr_noop!("Saved command"), &["json"]),
         "brush.preset_export" | "brush.preset_import" => (tr_noop!("Brush set"), &["json"]),
         "filter.preset_export" | "filter.preset_import" => (tr_noop!("Filter preset file"), &["json"]),
         "swatch.export" => (tr_noop!("Swatch file"), &["json"]),
         "swatch.import" => (tr_noop!("Swatch file or GIMP palette"), &["json", "gpl"]),
-        _ => (tr_noop!("Ánima document"), &["anima"]),
+        _ => (tr_noop!("Ánima document"), &["ani"]),
     }
 }
 

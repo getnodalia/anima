@@ -393,7 +393,7 @@ let f = include_str!("../NOTICE"); let g = crate::i18n::tr!("Path");
             "{}",
             "{n} %",
             "F1",
-            "file.anima",
+            "file.ani",
             "Insert/Timeline",
             "x",
             "OK",

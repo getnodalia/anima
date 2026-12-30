@@ -98,7 +98,7 @@ pub struct Plan {
 fn refusal(kind: DropKind, start: bool) -> String {
     match kind {
         DropKind::Unsupported => {
-            tr!("Ánima opens .anima, .fla and .xfl documents, and imports SVG drawings, PNG and JPEG images, and WAV, Ogg and MP3 sounds").into()
+            tr!("Ánima opens .ani, .fla and .xfl documents, and imports SVG drawings, PNG and JPEG images, and WAV, Ogg and MP3 sounds").into()
         }
         _ if start => tr!("Open or create a document first, then drop drawings, images and sounds on its stage").into(),
         _ => tr!("Drop drawings, images and sounds on the stage or a layer's frame to place them, or on the Library to add them").into(),
@@ -609,8 +609,8 @@ mod tests {
     fn drops_are_routed_by_type_and_target() {
         // A document opens wherever it lands, and only one at a time.
         for spot in [Spot::Stage(1.0, 2.0), Spot::Library(None), Spot::Timeline(LayerId(1), 0), Spot::Window, Spot::Start, Spot::Unknown] {
-            let plan = plan(&[p("walk.anima"), p("photo.png"), p("old.fla")], spot);
-            assert_eq!(plan.open, Some(p("walk.anima")), "{spot:?}");
+            let plan = plan(&[p("walk.ani"), p("photo.png"), p("old.fla")], spot);
+            assert_eq!(plan.open, Some(p("walk.ani")), "{spot:?}");
             assert!(plan.import.is_empty());
             assert_eq!(plan.left_out.len(), 2);
         }
@@ -710,7 +710,7 @@ mod tests {
         assert!(app.s.doc == before);
         assert!(app.status.as_ref().is_some_and(|s| s.error && s.text.contains("notes.txt")));
         // A document over unsaved work asks first.
-        run(&mut app, &[dir.join("other.anima")], Spot::Stage(0.0, 0.0));
+        run(&mut app, &[dir.join("other.ani")], Spot::Stage(0.0, 0.0));
         assert!(app.confirm.is_some());
     }
 
@@ -721,7 +721,7 @@ mod tests {
         use crate::platform::{SystemRequest, push_request};
         let dir = std::env::temp_dir().join(format!("anima-shell-system-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (walk, other) = (dir.join("walk.anima"), dir.join("other.anima"));
+        let (walk, other) = (dir.join("walk.ani"), dir.join("other.ani"));
         for f in [&walk, &other] {
             let mut s = anima_engine::Session::new(anima_engine::doc::sample::demo());
             s.execute("file.save", &json!({"path": f.display().to_string()})).unwrap();
