@@ -62,10 +62,7 @@ impl Pixmap {
     pub fn to_rgba8(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.data.len() * 4);
         for p in &self.data {
-            let a = p[3].clamp(0.0, 1.0);
-            let un = |v: f32| if a > 1e-6 { (v / a).clamp(0.0, 1.0) } else { 0.0 };
-            let q = |v: f32| (v * 255.0 + 0.5) as u8;
-            out.extend_from_slice(&[q(un(p[0])), q(un(p[1])), q(un(p[2])), q(a)]);
+            out.extend_from_slice(&straight_rgba8(p));
         }
         out
     }
@@ -81,7 +78,8 @@ impl Pixmap {
     }
 
     pub fn encode_png(&self) -> Result<Vec<u8>, RenderError> {
-        encode_png(self.width, self.height, &self.to_rgba8())
+        use nodalia_raster::encode::{Color, mapped_rgba8};
+        mapped_rgba8(self.width, self.height, &self.data, Color::Untagged, straight_rgba8).map_err(png_error)
     }
 
     pub fn pixel(&self, x: u32, y: u32) -> Option<Premul> {
@@ -92,12 +90,21 @@ impl Pixmap {
     }
 }
 
+// Use the very same quantization for the raw buffer and the PNG row writer.
+fn straight_rgba8(p: &Premul) -> [u8; 4] {
+    let a = p[3].clamp(0.0, 1.0);
+    let un = |v: f32| if a > 1e-6 { (v / a).clamp(0.0, 1.0) } else { 0.0 };
+    let q = |v: f32| (v * 255.0 + 0.5) as u8;
+    [q(un(p[0])), q(un(p[1])), q(un(p[2])), q(a)]
+}
+
+fn png_error(error: nodalia_raster::filters::FilterError) -> RenderError {
+    RenderError::Png(format!("{error:?}"))
+}
+
 /// Encodes straight-alpha RGBA8 as PNG.
 pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, RenderError> {
-    let img = nodalia_image_codecs::Image::from_u8(width, height, nodalia_image_codecs::ChannelLayout::Rgba, rgba.to_vec())
-        .map_err(|e| RenderError::Png(e.to_string()))?;
-    nodalia_image_codecs::encode(&img, nodalia_image_codecs::Format::Png, &nodalia_image_codecs::EncodeOptions::default())
-        .map_err(|e| RenderError::Png(e.to_string()))
+    nodalia_raster::encode::rgba8(width, height, rgba, nodalia_raster::encode::Color::Untagged).map_err(png_error)
 }
 
 /// SVG and the HTML player use the same embedded PNG representation.
@@ -1017,6 +1024,21 @@ mod tests {
     use anima_doc::{ElementId, LayerId, sample};
     use anima_geom::Path;
     use std::sync::Arc;
+
+    #[test]
+    fn png_rows_match_straight_samples_and_reject_bad_lengths() {
+        let mut frame = Pixmap::new(2, 2).unwrap();
+        frame.data = vec![[0.25, 0.125, 0.5, 0.5], [0.0; 4], [1.0, 0.0, 0.5, 1.0], [1e-7, 0.0, 0.0, 1e-7]];
+        let expected = [128, 64, 255, 128, 0, 0, 0, 0, 255, 0, 128, 255, 0, 0, 0, 0];
+        let png = frame.encode_png().unwrap();
+        assert_eq!(frame.to_rgba8(), expected);
+        assert_eq!(png, encode_png(2, 2, &expected).unwrap());
+        assert_eq!(anima_doc::decode_png(&png).unwrap().rgba, expected);
+        frame.data.pop();
+        assert!(frame.encode_png().is_err());
+        assert!(encode_png(2, 2, &expected[..15]).is_err());
+        assert!(encode_png(0, 2, &[]).is_err());
+    }
 
     #[test]
     fn png_data_uris_append_without_changing_markup() {
