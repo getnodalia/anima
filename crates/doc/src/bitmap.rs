@@ -111,6 +111,31 @@ impl Bitmap {
 
 /// Decodes PNG data to straight RGBA8, whatever its colour type and bit depth.
 pub fn decode_png(data: &[u8]) -> Option<Pixels> {
+    use nodalia_raster::png::{
+        chunks,
+        decode::{Decoder, Error},
+    };
+    let max_pixels = u64::from(MAX_BITMAP_EDGE).pow(2);
+    // EXIF can also follow the pixels. Only take the direct path when
+    // the metadata is unambiguous and no orientation change is needed.
+    let upright = !chunks(data).any(|(kind, _)| kind == b"eXIf")
+        || nodalia_raster::png::metadata::inspect(data, 8 << 20)
+            .is_ok_and(|(_, meta)| meta.exif.as_deref().is_none_or(|tag| nodalia_image_codecs::exif_orientation(tag) == 1));
+    if upright {
+        match Decoder::new(data, max_pixels, max_pixels * 8) {
+            Ok(reader) => {
+                let (width, height) = reader.dimensions();
+                if width > MAX_BITMAP_EDGE || height > MAX_BITMAP_EDGE {
+                    return None;
+                }
+                // Packed palettes, Adam7 and deep channels all land directly
+                // in the straight RGBA buffer the document keeps.
+                return Some(Pixels { width, height, rgba: reader.rgba8(max_pixels * 4).ok()? });
+            }
+            Err(Error::Unsupported) => {}
+            Err(_) => return None,
+        }
+    }
     let mut opts = nodalia_image_codecs::DecodeOptions::default();
     opts.limits.max_width = MAX_BITMAP_EDGE;
     opts.limits.max_height = MAX_BITMAP_EDGE;
@@ -292,6 +317,32 @@ mod tests {
         assert_eq!(base64_bytes::encode(b"foobar"), "Zm9vYmFy");
         assert!(base64_bytes::decode("abc").is_none());
         assert!(base64_bytes::decode("ab$=").is_none());
+    }
+
+    #[test]
+    fn static_png_keeps_deep_rounding_and_enforces_the_edge_limit() {
+        use nodalia_raster::encode::{Color, Layout, samples8, samples16};
+        let mut png = samples16(2, 1, Layout::GrayAlpha, &[128, 0, 129, 32768], Color::Untagged).unwrap();
+        assert_eq!(decode_png(&png).unwrap().rgba, [0, 0, 0, 0, 1, 1, 1, 128]);
+        let crc = png.len() - 13;
+        png[crc] ^= 1;
+        assert!(decode_png(&png).is_none());
+        let w = MAX_BITMAP_EDGE + 1;
+        let wide = samples8(w, 1, Layout::Gray, &vec![0; w as usize], Color::Untagged).unwrap();
+        assert!(decode_png(&wide).is_none());
+    }
+
+    #[test]
+    fn png_with_orientation_keeps_the_original_bytes_and_upright_pixels() {
+        let pixels = [17, 20, 13, 0, 100, 200, 30, 255];
+        let mut png = png_of(2, 1, &pixels);
+        // Little-endian TIFF orientation 6 rotates this row clockwise.
+        let exif = b"\0\0\0\x1aeXIfII*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0\xb7H\x11)";
+        png.splice(33..33, exif.iter().copied());
+        let b = Bitmap::from_png(BitmapId(3), "upright", png.clone()).unwrap();
+        assert_eq!((b.width, b.height), (1, 2));
+        assert_eq!(b.pixels().unwrap().rgba, pixels);
+        assert_eq!(b.png.as_slice(), png);
     }
 
     #[test]
