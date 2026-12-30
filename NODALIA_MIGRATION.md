@@ -6,7 +6,7 @@ pull request that moves the interface to NDL (light and dark screenshots there).
 
 ## Current state
 
-PNG exports convert each premultiplied pixel into the scanline workspace in Foundation. Straight bitmap samples are borrowed directly. JPEG imports retain the decoded pixels alongside the new PNG. The original PNG reader still handles colour, orientation and animation.
+PNG exports convert each premultiplied pixel into the scanline workspace in Foundation. Straight bitmap samples are borrowed directly. JPEG imports retain the decoded pixels alongside the new PNG. Foundation decodes upright static PNGs directly into the cached RGBA8 buffer, including interlaced and deep source images. EXIF rotation, animation and ambiguous metadata retain the compatibility reader. Saved PNG bytes remain untouched.
 
 Foundation indexes XFL shape edges by style and links contours in source order. The app maps commands to its own geometry. Each fill link is consumed once, even when many contours share a vertex.
 
