@@ -7,7 +7,7 @@
 //! * `applications/dev.danielmiguelt.Anima.desktop`: the packaged entry (`packaging/linux`) with
 //!   `Exec` and `TryExec` pointing at the `.AppImage`, quoted as the Desktop Entry spec says, and
 //!   an `X-Anima-AppImage` key that marks it as ours;
-//! * `mime/packages/dev.danielmiguelt.Anima.xml`: the packaged MIME types (`.anima`, `.fla`,
+//! * `mime/packages/dev.danielmiguelt.Anima.xml`: the packaged MIME types (`.ani`, `.fla`,
 //!   `.xfl`);
 //! * `icons/hicolor/<size>/apps/dev.danielmiguelt.Anima.{png,svg}`: the packaged icons.
 //!
@@ -202,7 +202,7 @@ fn write_if_changed(path: &Path, data: &[u8]) -> Result<bool> {
         std::fs::create_dir_all(dir)?;
     }
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".anima-tmp");
+    tmp.push(".ani-tmp");
     let tmp = PathBuf::from(tmp);
     std::fs::write(&tmp, data)?;
     if let Err(e) = std::fs::rename(&tmp, path) {

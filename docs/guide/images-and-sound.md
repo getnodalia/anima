@@ -28,7 +28,7 @@ It goes into the Library at the same time. From here it is ordinary artwork: mov
 rotate, fade, tween and mask it like anything else. It stays smooth at every size, on the stage
 and in every export.
 
-Images are stored inside your `.anima` document, so you can move the document to another
+Images are stored inside your `.ani` document, so you can move the document to another
 computer without the original files. JPEGs are converted to PNG without losing quality, which
 can make the document larger than the JPEG was.
 
@@ -114,7 +114,7 @@ it arrives as a graphic symbol instead. Locked layers, folders and the camera la
 they won't take a drop.
 
 On the desktop, Ánima learns exactly where you dropped once you move the pointer again; if
-you don't, the drop lands in the middle of the view. Dropping `.anima`, `.fla` or `.xfl`
+you don't, the drop lands in the middle of the view. Dropping `.ani`, `.fla` or `.xfl`
 files opens them instead (see [Opening Animate files](opening-animate-files.md)).
 
 ## Importing sounds

@@ -30,9 +30,9 @@ UI fonts, embedded through the egui crate `epaint_default_fonts`:
   Noto Emoji: SIL Open Font License 1.1. See licenses/fonts/OFL-1.1-NotoEmoji.txt.
   emoji-icon-font: MIT. See licenses/fonts/LICENSE-emoji-icon-font.txt.
 
-Every build embeds Inter (variable font, unmodified) through the nodalia-typography crate of
-getnodalia/nodalia-design: SIL Open Font License 1.1, Copyright (c) The Inter Project Authors
-(https://github.com/rsms/inter); the licence text is nodalia_typography::INTER_LICENCE.
+Every build embeds Nodalia Arco and Nodalia Arco Mono, with their Korean, Arabic and Armenian companions, through the nodalia-arco crate of
+getnodalia/nodalia-design: SIL Open Font License 1.1, Copyright 2026 The Nodalia Project Authors
+(https://github.com/getnodalia/foundation); the licence text is nodalia_arco::LICENCE.
 
 Official builds also embed, from the optional fonts build input (NODALIA_FONTS_DIR):
   JetBrains Mono Regular: SIL Open Font License 1.1. Its licence text ships with the package as

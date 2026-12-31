@@ -8,6 +8,7 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+nodalia-atomic.workspace = true
 anima-geom.workspace = true
 anima-doc.workspace = true
 anima-render.workspace = true
@@ -16,6 +17,7 @@ anima-svg.workspace = true
 anima-text.workspace = true
 anima-plugins.workspace = true
 nodalia-anima-format.workspace = true
+nodalia-lottie.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

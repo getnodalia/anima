@@ -220,7 +220,7 @@ fn restore(app: &mut App, id: String) {
             .original
             .as_deref()
             .and_then(std::path::Path::file_name)
-            .map_or_else(|| "Untitled.anima".to_string(), |n| n.to_string_lossy().into_owned()); // i18n-exempt: a file name
+            .map_or_else(|| "Untitled.ani".to_string(), |n| n.to_string_lossy().into_owned()); // i18n-exempt: a file name
         let path = std::path::Path::new(RESTORED_DIR).join(&id).join(&name);
         match anima_engine::vfs::put(&path, json.into_bytes()) {
             Ok(()) => app.request("file.open", json!({"path": path.display().to_string(), "unsaved": true, "untitled": meta.original.is_none()})),
@@ -347,12 +347,12 @@ pub fn sample_entries() -> Vec<Entry> {
         bytes: 0,
     };
     let walk = if crate::platform::OS == crate::platform::Os::Windows {
-        "C:\\Users\\you\\Documents\\walk-cycle.anima"
+        "C:\\Users\\you\\Documents\\walk-cycle.ani"
     } else {
-        "/home/you/Documents/walk-cycle.anima"
+        "/home/you/Documents/walk-cycle.ani"
     };
     // i18n-exempt: document names, as the engine records them
-    vec![entry("sample-1", "walk-cycle.anima", Some(walk), 240, 48, 2), entry("sample-2", "Untitled", None, 3 * 3600, 120, 1)]
+    vec![entry("sample-1", "walk-cycle.ani", Some(walk), 240, 48, 2), entry("sample-2", "Untitled", None, 3 * 3600, 120, 1)]
 }
 
 enum Act {
@@ -523,11 +523,11 @@ mod tests {
     #[test]
     fn restored_browser_copies_are_recognized() {
         let open = |path: &str| json!({"path": path, "unsaved": true});
-        assert_eq!(restored_session("file.open", &open("recovered/web-1a-2b/walk.anima")).as_deref(), Some("web-1a-2b"));
-        assert_eq!(restored_session("file.open", &json!({"path": "recovered/web-1/walk.anima"})), None, "an ordinary open");
-        assert_eq!(restored_session("file.open", &open("walk.anima")), None);
+        assert_eq!(restored_session("file.open", &open("recovered/web-1a-2b/walk.ani")).as_deref(), Some("web-1a-2b"));
+        assert_eq!(restored_session("file.open", &json!({"path": "recovered/web-1/walk.ani"})), None, "an ordinary open");
+        assert_eq!(restored_session("file.open", &open("walk.ani")), None);
         assert_eq!(restored_session("file.open", &open("recovered/../x/y")), None);
-        assert_eq!(restored_session("file.save", &open("recovered/web-1/walk.anima")), None);
+        assert_eq!(restored_session("file.save", &open("recovered/web-1/walk.ani")), None);
     }
 
     #[test]

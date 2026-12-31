@@ -145,7 +145,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Export Lottie Animation…",
             menu: "File/Export",
             shortcut: None,
-            params: "{path, from?, to? (movie frames: every scene in order), background? (default false: transparent), confirm?}",
+            params: "{path (.json or .lottie), from?, to? (movie frames: every scene in order), background? (default false: transparent), confirm?}",
             mutates: false,
             run: export_lottie,
         },
@@ -887,7 +887,7 @@ pub fn gif_delays(frames: usize, fps: f32) -> Vec<u16> {
         .collect()
 }
 
-/// The movie as a Lottie (JSON) animation, keyed with eases and equal to `evaluate` at every
+/// The movie as Lottie JSON or a single-animation dotLottie v2 package, keyed at every
 /// frame (see `anima_render::lottie`, ADR 0089).
 fn export_lottie(s: &mut Session, p: &Value) -> Result<Value> {
     let path = PathBuf::from(str_req(p, "path")?);
@@ -900,14 +900,24 @@ fn export_lottie(s: &mut Session, p: &Value) -> Result<Value> {
     let background = opt_bool(p, "background")?.unwrap_or(false);
     let name: String = path.file_stem().map_or_else(|| "Ánima".into(), |n| n.to_string_lossy().chars().take(128).collect());
     let out = anima_render::lottie::to_lottie(&s.doc, &name, from, to, background);
-    crate::vfs::write(&path, out.json.as_bytes())?;
+    let bytes = if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("lottie")) {
+        // Fixed member names keep user paths out of the archive. The visible
+        // animation name is already in the JSON document.
+        let manifest = br#"{"version":"2","animations":[{"id":"main"}],"initial":{"animation":"main"}}"#;
+        let entries = [("manifest.json".into(), manifest.to_vec()), ("a/main.json".into(), out.json.into_bytes())];
+        use nodalia_lottie::zip::{Compression, try_store_with_compression};
+        try_store_with_compression(&entries, Compression::Deflated).map_err(|e| EngineError::Format(e.to_string()))?
+    } else {
+        out.json.into_bytes()
+    };
+    crate::vfs::write(&path, &bytes)?;
     let summary = if out.report.is_empty() {
         String::new()
     } else {
         format!("Approximated or left out: {}.", out.report.iter().map(|(k, n)| format!("{k} on {n}")).collect::<Vec<_>>().join(", "))
     };
     Ok(
-        json!({"written": path.display().to_string(), "frames": to - from + 1, "layers": out.layers, "bytes": out.json.len(), "report": summary, "notes": out.report}),
+        json!({"written": path.display().to_string(), "frames": to - from + 1, "layers": out.layers, "bytes": bytes.len(), "report": summary, "notes": out.report}),
     )
 }
 

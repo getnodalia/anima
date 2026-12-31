@@ -44,8 +44,8 @@ fn one_app_id_everywhere() {
 #[test]
 fn every_openable_document_type_is_registered() {
     let (_, extensions) = filters("file.open");
-    assert!(extensions.contains(&"anima"));
-    assert!(extensions.contains(&"anicraft"), "documents saved before the rename keep opening");
+    assert!(extensions.contains(&"ani"));
+    assert!(extensions.contains(&"anima") && extensions.contains(&"anicraft"), "documents saved before keep opening");
     let wxs = read("packaging/windows/anima.wxs");
     let plist = read("packaging/macos/Info.plist.in");
     let mime = read(&format!("packaging/linux/{APP_ID}.mime.xml"));
@@ -63,8 +63,8 @@ fn every_openable_document_type_is_registered() {
         let mime_type = &mime[open..open + mime[open..].find('"').unwrap_or(0)];
         assert!(desktop_types.split(';').any(|t| t == mime_type), "Linux: the desktop entry doesn't list {mime_type} (.{ext})");
     }
-    // .anima is Ánima's own: the default app on each OS, never only an alternative.
-    assert!(wxs.contains("<Extension Id=\"anima\" ContentType=\"application/x-anima\">"));
+    // .ani is Ánima's own: the default app on each OS, never only an alternative.
+    assert!(wxs.contains("<Extension Id=\"ani\" ContentType=\"application/x-anima\">"));
     assert!(plist.contains("<string>Owner</string>"));
 }
 

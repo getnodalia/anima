@@ -567,35 +567,28 @@ fn parses_as_font(bytes: &[u8]) -> bool {
 
 /// Which typefaces are active (for About and diagnostics), in the interface language.
 pub fn font_summary() -> String {
-    // Inter is always bundled (nodalia-typography); only the data face depends on the build input.
-    match nodalia_fonts::MONO_FONT {
-        Some(_) => tr!("Inter + JetBrains Mono (nodalia-fonts, {size} KB)", size = nodalia_fonts::NODALIA_FONT_BYTES / 1024),
-        None => tr!("Inter + Hack (fallback)").into(),
-    }
+    let (ui, mono) = bundled_names();
+    format!("{ui} + {mono}")
 }
 
 /// A user-chosen system font: family name, file bytes, face index.
 pub type UserFont = (String, Vec<u8>, u32);
 
 /// Installs the UI typefaces (ADR 0005). Order in each family: the user's system font (from
-/// Preferences), then the nodalia-fonts pair (when embedded at build time), then egui's bundled
+/// Preferences), then Nodalia Arco and Arco Mono, then egui's bundled
 /// fonts, which stay as fallbacks for glyph coverage, then Noto Sans Georgian (when embedded)
 /// for the letters none of them has.
 pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font: Option<&UserFont>) {
     use egui::{FontData, FontDefinitions, FontFamily};
     use std::sync::Arc;
     let mut defs = FontDefinitions::default();
-    // Inter always leads the interface: the build input's file when there is one, otherwise the
-    // variable font from `nodalia-typography`, so every build looks the same.
-    let mut inter = FontData::from_static(nodalia_fonts::UI_FONT.unwrap_or(nodalia_typography::INTER));
-    if nodalia_fonts::UI_FONT.is_none() {
-        inter.tweak.coords = egui::epaint::text::VariationCoords::new([(*b"wght", nodalia_typography::weight::REGULAR)]);
-    }
-    defs.font_data.insert("nodalia-inter".to_owned(), Arc::new(inter));
-    defs.families.entry(FontFamily::Proportional).or_default().insert(0, "nodalia-inter".to_owned());
-    if let Some(b) = nodalia_fonts::MONO_FONT {
-        defs.font_data.insert("nodalia-jetbrains-mono".to_owned(), Arc::new(FontData::from_static(b)));
-        defs.families.entry(FontFamily::Monospace).or_default().insert(0, "nodalia-jetbrains-mono".to_owned());
+    // Nodalia Arco always leads the interface, and Arco Mono the data, so every build looks the
+    // same. Text on the stage keeps the document's fonts (`embedded_fonts`).
+    for (name, face, family) in
+        [("nodalia-arco", nodalia_arco::UI[0], FontFamily::Proportional), ("nodalia-arco-mono", nodalia_arco::MONO, FontFamily::Monospace)]
+    {
+        defs.font_data.insert(name.to_owned(), Arc::new(FontData::from_static(face)));
+        defs.families.entry(family).or_default().insert(0, name.to_owned());
     }
     if let Some(b) = georgian_font() {
         defs.font_data.insert("nodalia-noto-sans-georgian".to_owned(), Arc::new(FontData::from_static(b)));
@@ -603,6 +596,8 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
             defs.families.entry(family).or_default().push("nodalia-noto-sans-georgian".to_owned());
         }
     }
+    // Korean, Arabic and Armenian in Arco's own drawing, right behind it.
+    nodalia_arco::scripts!(egui, defs);
     for (user, family) in [(ui_font, FontFamily::Proportional), (data_font, FontFamily::Monospace)] {
         if let Some((name, bytes, index)) = user {
             let key = format!("user:{name}");
@@ -618,7 +613,7 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
 /// Names of the bundled typefaces actually embedded in this build.
 pub fn bundled_names() -> (&'static str, &'static str) {
     // i18n-exempt: font family names
-    ("Inter", if nodalia_fonts::MONO_FONT.is_some() { "JetBrains Mono" } else { "Hack" })
+    ("Nodalia Arco", "Nodalia Arco Mono")
 }
 
 /// Typographic roles (docs/ui-guidelines.md › Typography). **Prose is proportional; data is
@@ -1040,8 +1035,8 @@ pub fn dialog_header(ui: &mut egui::Ui, title: Option<&str>) -> bool {
 #[cfg(test)]
 mod georgian_face_tests {
     #[test]
-    fn the_interface_typeface_is_inter_in_every_build() {
-        // Inter comes from nodalia-typography, so a build without the fonts input still has it.
+    fn the_interface_typeface_is_arco_in_every_build() {
+        // Arco comes from nodalia-arco, so a build without the fonts input still has it.
         let width = |ctx: &egui::Context| {
             let input =
                 egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(100.0, 100.0))), ..Default::default() };
@@ -1053,8 +1048,8 @@ mod georgian_face_tests {
         let ctx = egui::Context::default();
         super::install_fonts(&ctx, None, None);
         let after = width(&ctx);
-        assert!(after > 0.0 && (after - before).abs() > 0.01, "Inter's W ({after}) differs from egui's default ({before})");
-        assert_eq!(super::bundled_names().0, "Inter");
+        assert!(after > 0.0 && (after - before).abs() > 0.01, "Arco's W ({after}) differs from egui's default ({before})");
+        assert_eq!(super::bundled_names().0, "Nodalia Arco");
     }
 
     #[test]

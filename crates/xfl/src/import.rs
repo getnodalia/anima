@@ -443,9 +443,10 @@ impl<'a> Builder<'a> {
                 segs: edge.encoded_segments().map(edges::parse).unwrap_or_default(),
             })
             .collect();
+        let paths = edges::Paths::new(&edges);
         for (index, p) in fills {
             let (Some(p), true) = (p, index > 0) else { continue };
-            let path = edges::fill_path(&edges, index);
+            let path = paths.fill(index);
             if !path.is_empty() {
                 out.push(self.element(
                     ElementKind::Shape(Shape { path: Arc::new(path), fill: Some(p), stroke: None, fill_rule: FillRule::EvenOdd, merge, warp: None }),
@@ -456,7 +457,7 @@ impl<'a> Builder<'a> {
         }
         for (index, s) in strokes {
             let (Some(s), true) = (s, index > 0) else { continue };
-            let path = edges::stroke_path(&edges, index);
+            let path = paths.stroke(index);
             if !path.is_empty() {
                 out.push(self.element(
                     ElementKind::Shape(Shape { path: Arc::new(path), fill: None, stroke: Some(s), fill_rule: FillRule::NonZero, merge, warp: None }),

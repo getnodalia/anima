@@ -80,7 +80,7 @@ pub fn start_with(app: &mut App, mut d: Desktop, portable: bool) {
 fn add(app: &mut App) {
     let Some(d) = app.desktop.clone() else { return };
     if app.run("desktop.integrate", d.params()).is_some() {
-        app.status_ok(tr!("Ánima is in your applications menu, and opens .anima, .fla and .xfl files. Preferences › About removes it."));
+        app.status_ok(tr!("Ánima is in your applications menu, and opens .ani, .fla and .xfl files. Preferences › About removes it."));
     }
     let entry = read_entry(app, &d);
     if let Some(d) = app.desktop.as_mut() {
@@ -122,7 +122,7 @@ pub fn offer(app: &mut App, ctx: &egui::Context) {
             ui.set_width(340.0);
             ui.label(text(Type::Label, tr!("Add Ánima to your applications menu?")).strong());
             ui.add_space(4.0);
-            ui.add(egui::Label::new(text(Type::Caption, tr!("Start it from the menu like any app, and open .anima, .fla and .xfl files by double-clicking them. Only your own data folder changes; Preferences › About removes it again."))).wrap());
+            ui.add(egui::Label::new(text(Type::Caption, tr!("Start it from the menu like any app, and open .ani, .fla and .xfl files by double-clicking them. Only your own data folder changes; Preferences › About removes it again."))).wrap());
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let add = egui::Button::new(text(Type::Body, tr!("Add to Menu")).color(T.on_fill).strong()).fill(T.accent).min_size(egui::vec2(110.0, crate::theme::TARGET));
@@ -217,7 +217,7 @@ pub fn about(app: &App, ui: &mut egui::Ui, label_w: f32) -> Option<Act> {
                         (tr!("Not added: this AppImage is not in your applications menu").to_string(), Some((tr!("Add to Menu"), Act::Add)))
                     }
                     Entry::ThisCopy => (
-                        tr!("Added: the menu starts this AppImage and it opens your .anima, .fla and .xfl files").to_string(),
+                        tr!("Added: the menu starts this AppImage and it opens your .ani, .fla and .xfl files").to_string(),
                         Some((tr!("Remove"), Act::Remove)),
                     ),
                     Entry::Other(other, _) => {

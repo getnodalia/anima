@@ -41,7 +41,7 @@ Over MCP the same commands are available through `anima_run`.
 
 ```sh
 anima-cli exec --sample plugin.run '{"id":"org.anima.star-field","params":{"count":200}}' \
-    --plugins examples/plugins/dist --save stars.anima
+    --plugins examples/plugins/dist --save stars.ani
 ```
 
 ## Saved commands share the rule

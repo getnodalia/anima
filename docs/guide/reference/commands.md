@@ -11,7 +11,7 @@ This page is generated from the command registry, so it always matches the versi
 - **New from Sample** `file.new_sample`
   Parameters: `{which?: demo (default) | interactive (a menu with a Play button, for Test Movie)}`
 - **New from Template…** `file.new_from_template`
-  Parameters: `{template? (a built-in template's id, from file.templates) | path? (a template file: any .anima opens as a new, untitled document)}`
+  Parameters: `{template? (a built-in template's id, from file.templates) | path? (a template file: any .ani opens as a new, untitled document)}`
 - **Open…** `file.open` · **Ctrl+O** (macOS **⌘O**)
   Parameters: `{path, unsaved? (opens it as unsaved work: a restored copy), untitled? (with no file name, so Save asks for one)}`
 - **Save** `file.save` · **Ctrl+S** (macOS **⌘S**)
@@ -19,7 +19,7 @@ This page is generated from the command registry, so it always matches the versi
 - **Save As…** `file.save_as` · **Ctrl+Shift+S** (macOS **⇧⌘S**)
   Parameters: `{path, confirm?}`
 - **Save as Template…** `file.save_as_template`
-  Parameters: `{folder (the user templates folder), name, category? (default “My Templates”), confirm? (to replace a template of that name)} → {path, thumbnail}: the document as it is, kept as <folder>/<category>/<name>.anima with a picture of its first frame; the open document is unchanged`
+  Parameters: `{folder (the user templates folder), name, category? (default “My Templates”), confirm? (to replace a template of that name)} → {path, thumbnail}: the document as it is, kept as <folder>/<category>/<name>.ani with a picture of its first frame; the open document is unchanged`
 - **Export Frame as PNG…** `file.export_png` · File › Export
   Parameters: `{path, frame? (in the current scene), scale?}`
 - **Import to Stage…** `file.import` · File › Import · **Ctrl+R** (macOS **⌘R**) · changes the document
@@ -39,7 +39,7 @@ This page is generated from the command registry, so it always matches the versi
 - **Export Animated WebP…** `file.export_webp` · File › Export
   Parameters: `{path (.webp; lossless), from?, to? (movie frames: every scene in order), scale?, loop? (true (default): forever; false: once; or how many times it plays), background? (default false: transparent), confirm?}`
 - **Export Lottie Animation…** `file.export_lottie` · File › Export
-  Parameters: `{path, from?, to? (movie frames: every scene in order), background? (default false: transparent), confirm?}`
+  Parameters: `{path (.json or .lottie), from?, to? (movie frames: every scene in order), background? (default false: transparent), confirm?}`
 - **Export HTML Canvas…** `file.export_html` · File › Export
   Parameters: `{path (.html: one self-contained page), title? (default: the file name), sound? (default true: embed the movie's sounds), fit? (default true: scale to the browser window), confirm?}`
 - **Publish Settings…** `publish.settings_get` · **Ctrl+Shift+F12** (macOS **⇧⌘F12**)

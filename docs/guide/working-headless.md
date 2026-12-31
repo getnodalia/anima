@@ -23,9 +23,9 @@ prints the version.
 
 Two rules hold everywhere:
 
-* Subcommands that open a document accept a `.anima` file, an Animate `.fla` or `.xfl`
+* Subcommands that open a document accept a `.ani` file, an Animate `.fla` or `.xfl`
   file, an XFL folder, or `--sample` for the built-in sample animation. See
-  [Converting Animate files](#converting-animate-files) to save an import as `.anima`.
+  [Converting Animate files](#converting-animate-files) to save an import as `.ani`.
 * **Frame flags on the command line are 1-based**, as on the timeline: `--frame 1` is the first
   frame. Frame numbers inside JSON params are 0-based, as everywhere in the engine.
 
@@ -39,7 +39,7 @@ Two rules hold everywhere:
 | `gif <file> --out anim.gif [--from A] [--to B] [--scale S] [--overwrite yes]` | An animated GIF. |
 | `apng <file> --out anim.png [...]` | An animated PNG, full colour with real transparency. |
 | `webp <file> --out anim.webp [...]` | A lossless animated WebP. |
-| `new --out file.anima [--width W] [--height H] [--fps F]` | A new, empty document. |
+| `new --out file.ani [--width W] [--height H] [--fps F]` | A new, empty document. |
 
 `apng` and `webp` take the same range and scale flags as `gif`, plus `--loop forever` (the
 default) or `--loop N` for how many times it plays, and `--background yes` to draw the stage
@@ -49,10 +49,10 @@ Every frame is drawn by the same renderer the app uses for its exports, so what 
 matches File › Export exactly.
 
 ```sh
-anima-cli render shot010.anima --frame 24 --out shot010_f24.png
-anima-cli render-seq shot010.anima --out-dir frames/shot010 --scale 0.5
+anima-cli render shot010.ani --frame 24 --out shot010_f24.png
+anima-cli render-seq shot010.ani --out-dir frames/shot010 --scale 0.5
 anima-cli gif --sample --out preview.gif --scale 0.5
-anima-cli webp shot010.anima --out loop.webp --loop 3
+anima-cli webp shot010.ani --out loop.webp --loop 3
 ```
 
 ### Replacing files
@@ -64,7 +64,7 @@ first, or run the export command itself with `"confirm": true` (see
 [Destructive commands need "confirm"](#destructive-commands-need-confirm)):
 
 ```sh
-anima-cli exec shot010.anima file.export_png '{"path":"f24.png","frame":23,"confirm":true}'
+anima-cli exec shot010.ani file.export_png '{"path":"f24.png","frame":23,"confirm":true}'
 ```
 
 ## Running any command
@@ -84,15 +84,15 @@ is **File › Export › Export HTML Canvas…**.
 ### One command: exec
 
 ```sh
-anima-cli exec <file|--sample> <command.id> ['<json-params>'] [--save out.anima]
+anima-cli exec <file|--sample> <command.id> ['<json-params>'] [--save out.ani]
 ```
 
 The result prints as JSON. Add `--save` to write the changed document.
 
 ```sh
-anima-cli exec --sample draw.rect '{"x":10,"y":10,"w":80,"h":40}' --save box.anima
-anima-cli exec shot010.anima file.export_html '{"path":"web/shot010.html"}'
-anima-cli exec shot010.anima file.export_video '{"path":"shot010.mp4"}'
+anima-cli exec --sample draw.rect '{"x":10,"y":10,"w":80,"h":40}' --save box.ani
+anima-cli exec shot010.ani file.export_html '{"path":"web/shot010.html"}'
+anima-cli exec shot010.ani file.export_video '{"path":"shot010.mp4"}'
 ```
 
 Video export streams frames to your own copy of ffmpeg. Ánima looks for it in the `ffmpeg`
@@ -115,7 +115,7 @@ A script is a JSON array of steps, each with a `cmd` and optional `params`:
 ```
 
 ```sh
-anima-cli run shot010.anima title.json --save shot010_titled.anima
+anima-cli run shot010.ani title.json --save shot010_titled.ani
 ```
 
 Steps run in order. The first one that fails stops the run, and the error names the step. The
@@ -127,7 +127,7 @@ If a document has **File › Publish Settings** set up, one command writes every
 switched on, to the output names saved in the document (relative to the document's folder):
 
 ```sh
-anima-cli exec shot010.anima file.publish '{"confirm": true}'
+anima-cli exec shot010.ani file.publish '{"confirm": true}'
 ```
 
 `confirm` lets it replace files left by an earlier publish. The result is the same report the
@@ -142,15 +142,15 @@ standard error, so a failed step stops your pipeline.
 Render every document in a folder to a half-size GIF:
 
 ```sh
-for f in shots/*.anima; do
-  anima-cli gif "$f" --out "out/$(basename "$f" .anima).gif" --scale 0.5 --overwrite yes
+for f in shots/*.ani; do
+  anima-cli gif "$f" --out "out/$(basename "$f" .ani).gif" --scale 0.5 --overwrite yes
 done
 ```
 
 The same in PowerShell:
 
 ```powershell
-Get-ChildItem shots\*.anima | ForEach-Object {
+Get-ChildItem shots\*.ani | ForEach-Object {
   & anima-cli gif $_.FullName --out "out\$($_.BaseName).gif" --scale 0.5 --overwrite yes
 }
 ```
@@ -165,10 +165,10 @@ Pass a `.fla`, `.xfl` file or XFL folder directly to any subcommand that opens a
 anima-cli info intro.fla
 ```
 
-To save an import as `.anima` and print its import report, use `file.open` and `--save`:
+To save an import as `.ani` and print its import report, use `file.open` and `--save`:
 
 ```sh
-anima-cli exec --sample file.open '{"path":"intro.fla"}' --save intro.anima
+anima-cli exec --sample file.open '{"path":"intro.fla"}' --save intro.ani
 ```
 
 The result includes what was imported, kept or left out, as the app's import report does. See
@@ -182,7 +182,7 @@ machine. Add `--plugins <folder>` to any subcommand (or set `ANIMA_PLUGINS`) to 
 
 ```sh
 anima-cli exec --sample plugin.run '{"id":"org.anima.star-field","params":{"count":200}}' \
-    --plugins my-plugins --save stars.anima
+    --plugins my-plugins --save stars.ani
 ```
 
 See [Plug-ins](plugins.md).
@@ -224,7 +224,7 @@ app uses.
 
 ```sh
 anima-cli mcp                    # a new, empty document
-anima-cli mcp scene.anima     # open a document
+anima-cli mcp scene.ani     # open a document
 anima-cli mcp --sample           # the sample animation
 ```
 
@@ -241,7 +241,7 @@ Most other clients take an entry like this (use the full path to `anima-cli`):
   "mcpServers": {
     "anima": {
       "command": "/path/to/anima-cli",
-      "args": ["mcp", "/path/to/scene.anima"]
+      "args": ["mcp", "/path/to/scene.ani"]
     }
   }
 }

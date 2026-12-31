@@ -496,7 +496,9 @@ impl<'a> Bake<'a> {
                     let n = self.images.len();
                     let i = *self.image_ix.entry(b.id.0).or_insert(n);
                     if i == n {
-                        self.images.push(format!("data:image/png;base64,{}", base64_encode(&b.png)));
+                        let mut uri = String::new();
+                        crate::append_png_uri(&mut uri, &b.png);
+                        self.images.push(uri);
                     }
                     let mut o = json!({"b": i, "rep": repeat});
                     if !b.smoothing {

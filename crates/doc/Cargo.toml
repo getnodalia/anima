@@ -9,10 +9,11 @@ repository.workspace = true
 
 [dependencies]
 nodalia-palette.workspace = true
-nodalia-mime.workspace = true
+nodalia-base64.workspace = true
 anima-geom.workspace = true
 serde = { workspace = true, features = ["rc"] }
-# Bitmaps are decoded and encoded via nodalia-image-codecs.
+# Borrow straight samples for PNG output. The compatibility reader handles imports.
+nodalia-raster.workspace = true
 nodalia-image-codecs.workspace = true
 anima-audio.workspace = true
 # The timeline action IR keyframes and button instances carry (ADR 0024).

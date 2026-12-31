@@ -1543,7 +1543,7 @@ impl App {
                 // a small GIF, the soundtrack skipped: the sample has no sounds).
                 let dir = std::env::temp_dir().join("anima-publish-shot");
                 let _ = std::fs::create_dir_all(&dir);
-                self.s.path = Some(dir.join("walk.anima"));
+                self.s.path = Some(dir.join("walk.ani"));
                 self.run("publish.settings_set", json!({"format": "gif", "enabled": true, "scale": 0.5, "from": 0, "to": 23}));
                 self.run("publish.settings_set", json!({"format": "audio", "enabled": true}));
                 self.prefs.publish_presets.insert("Web banner".into(), (*self.s.doc.publish).clone()); // i18n-exempt: a sample preset name the user typed
@@ -1559,7 +1559,7 @@ impl App {
                 // transparent, the WebP on beside it.
                 let dir = std::env::temp_dir().join("anima-publish-shot");
                 let _ = std::fs::create_dir_all(&dir);
-                self.s.path = Some(dir.join("walk.anima"));
+                self.s.path = Some(dir.join("walk.ani"));
                 self.run("publish.settings_set", json!({"format": "apng", "enabled": true, "loop": 3}));
                 self.run("publish.settings_set", json!({"format": "webp", "enabled": true}));
                 self.publish.selected = anima_engine::doc::publish::PublishFormat::Apng;
@@ -3521,7 +3521,7 @@ impl App {
                 self.decode_sounds();
                 match v.get("report").and_then(Value::as_str) {
                     // An imported file: say what came across and what didn't, and that saving
-                    // makes a new .anima document.
+                    // makes a new .ani document.
                     Some(r) => self.status_ok(tr!("{report} Save to keep it as an Ánima document.", report = r)),
                     None => match v["template"].as_str() {
                         Some(t) => self.status_ok(tr!("New document from the template “{name}”", name = crate::i18n::t_dyn(t))),
@@ -3907,12 +3907,12 @@ impl App {
             return;
         }
         let prompt = match id {
-            "file.open" => Some((tr_noop!("Open document"), "path", "animation.anima".to_string())),
-            "file.save" if self.s.path.is_none() => Some((tr_noop!("Save document as"), "path", "animation.anima".to_string())),
+            "file.open" => Some((tr_noop!("Open document"), "path", "animation.ani".to_string())),
+            "file.save" if self.s.path.is_none() => Some((tr_noop!("Save document as"), "path", "animation.ani".to_string())),
             "file.save_as" => Some((
                 tr_noop!("Save document as"),
                 "path",
-                self.s.path.as_ref().map_or_else(|| "animation.anima".to_string(), |p| p.display().to_string()),
+                self.s.path.as_ref().map_or_else(|| "animation.ani".to_string(), |p| p.display().to_string()),
             )),
             "layer.rename" => Some((tr_noop!("Rename layer"), "name", self.s.active_layer().map_or_else(String::new, |l| l.name.clone()))),
             "scene.rename" => {

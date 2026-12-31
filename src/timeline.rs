@@ -2100,11 +2100,14 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
     let f = app.s.frame;
     // Fixed-width readouts: digits stay put while the playhead moves.
     let digits = app.s.frame_count().max(f + 1).to_string().len().max(3);
+    // As wide as the last frame's time, so a short scene keeps no empty room before the number.
+    let seconds = |frame: u32| format!("{:.2}", frame as f32 / fps.max(1.0));
+    let time_w = seconds(app.s.frame_count().max(f + 1)).len();
     ui.label(text(Type::DataLarge, format!("{:>digits$}", f + 1)).color(T.accent_text))
         .named(tr!("Current frame"))
         .on_hover_text(tr!("Current frame"));
     ui.label(text(Type::Data, fps_label(fps)).color(T.text_dim)).on_hover_text(tr!("Frame rate"));
-    ui.label(text(Type::Data, format!("{:>6.2} s", f as f32 / fps.max(1.0))).color(T.text_dim)).on_hover_text(tr!("Time at the playhead"));
+    ui.label(text(Type::Data, format!("{:>time_w$} s", seconds(f))).color(T.text_dim)).on_hover_text(tr!("Time at the playhead"));
     ui.separator();
     // Through `invoke`, so the buttons act on the frame selection like the keys do. Icons (the
     // timeline's own marks, each with a plus) keep the header narrow; the name and the key

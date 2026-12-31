@@ -108,7 +108,7 @@ fn save_as_template_keeps_the_document_and_a_picture_and_opens_as_new() {
     run(&mut s, "draw.rect", json!({"x": 0, "y": 0, "w": 5, "h": 5}));
     let doc = s.doc.clone();
     let v = run(&mut s, "file.save_as_template", json!({"folder": folder, "name": " Walk cycle ", "category": "Characters"}));
-    let path = dir.join("Characters").join("Walk cycle.anima");
+    let path = dir.join("Characters").join("Walk cycle.ani");
     assert_eq!(v["path"].as_str(), Some(path.display().to_string().as_str()));
     assert!(path.is_file() && path.with_extension("png").is_file(), "{v}");
     assert_eq!(s.path.as_deref(), Some(mine.as_path()), "the open document keeps its own file");
@@ -160,4 +160,28 @@ fn save_as_template_keeps_the_document_and_a_picture_and_opens_as_new() {
     // A folder that isn't there lists nothing, and a non-template file doesn't open.
     assert_eq!(run(&mut s, "file.templates", json!({"folder": dir.join("nope").display().to_string()}))["user"].as_array().map(Vec::len), Some(0));
     assert!(s.execute("file.new_from_template", &json!({"path": dir.join("x.png").display().to_string(), "confirm": true})).is_err());
+}
+
+#[test]
+fn a_template_saved_under_the_older_extension_is_replaced_and_deleted() {
+    let dir = temp_dir("older-template");
+    let folder = dir.display().to_string();
+    let mut s = Session::new(anima_doc::sample::demo());
+    let older = dir.join("Characters").join("Walk.anima");
+    let newer = older.with_extension("ani");
+    let which = json!({"folder": folder, "name": "Walk", "category": "Characters"});
+    let keep_older = |s: &mut Session| {
+        run(s, "file.save_as_template", which.clone());
+        std::fs::rename(&newer, &older).unwrap();
+    };
+    keep_older(&mut s);
+    assert_eq!(run(&mut s, "file.templates", json!({"folder": folder}))["user"][0]["name"], "Walk");
+    let mut replace = which.clone();
+    replace["confirm"] = json!(true);
+    run(&mut s, "file.save_as_template", replace.clone());
+    assert!(newer.is_file() && !older.exists(), "one template of that name, under the new extension");
+    std::fs::remove_file(&newer).unwrap();
+    keep_older(&mut s);
+    run(&mut s, "file.delete_template", replace);
+    assert!(!older.exists() && !newer.exists());
 }

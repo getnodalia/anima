@@ -51,6 +51,12 @@
     [
       "-1",
       "Software\\Classes\\Applications\\anima.exe\\SupportedTypes",
+      ".ani",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\anima.exe\\SupportedTypes",
       ".anima",
       ""
     ],

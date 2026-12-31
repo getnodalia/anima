@@ -31,11 +31,11 @@ USAGE:
                                          are the plug-in's options, or a built-in's extra params
   anima-cli formats                   lists every export format, plug-ins included (JSON)
   anima-cli commands
-  anima-cli run <file|--sample> <script.json> [--save <out.anima>]
+  anima-cli run <file|--sample> <script.json> [--save <out.ani>]
                                          a JSON array of {cmd, params}, or a saved command
                                          (one undo step; nothing changes if a step fails)
-  anima-cli exec <file|--sample> <command.id> [<json-params>] [--save <out.anima>]
-  anima-cli new --out <file.anima> [--width W] [--height H] [--fps F]
+  anima-cli exec <file|--sample> <command.id> [<json-params>] [--save <out.ani>]
+  anima-cli new --out <file.ani> [--width W] [--height H] [--fps F]
   anima-cli guide --out <folder>      writes the user guide as HTML pages (open index.html)
   anima-cli guide search <words> [--limit N] [--json yes]
                                          searches the user guide: chapter, heading, page and a
@@ -271,7 +271,7 @@ pub fn run(argv: &[String]) -> Result<String, String> {
         "export" => export(&a, src),
         "new" => {
             let mut s = Session::default();
-            let out = a.flag("out").ok_or("new needs --out <file.anima>")?;
+            let out = a.flag("out").ok_or("new needs --out <file.ani>")?;
             let mut p = json!({});
             for k in ["width", "height"] {
                 if let Some(v) = a.num::<u32>(k)? {
@@ -629,7 +629,7 @@ mod tests {
     use super::*;
 
     /// #226: `info`, `render` and the other subcommands take an Animate document as File › Open
-    /// does (an import, untitled), not only `.anima` files.
+    /// does (an import, untitled), not only `.ani` files.
     #[test]
     fn subcommands_open_animate_documents() {
         let xfl = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../xfl/tests/corpus/shapes/shapes.xfl");

@@ -82,8 +82,13 @@ impl Bitmap {
 
     /// A bitmap from PNG or JPEG data (told apart by their signatures; JPEGs become PNG).
     pub fn from_image(id: BitmapId, name: impl Into<String>, data: Vec<u8>) -> Result<Bitmap, ImageError> {
-        let png = image_to_png(data)?;
-        Bitmap::from_png(id, name, png).ok_or(ImageError::Unreadable)
+        if data.starts_with(PNG_SIGNATURE) {
+            return Bitmap::from_png(id, name, data).ok_or(ImageError::Unreadable);
+        }
+        // Keep the pixels already obtained from JPEG. Reopening the newly
+        // encoded PNG would allocate and decode the same frame again.
+        let px = jpeg_pixels(&data)?;
+        Bitmap::from_rgba(id, name, px.width, px.height, px.rgba).ok_or(ImageError::Unreadable)
     }
 
     /// A bitmap from straight RGBA8 pixels, row by row (a decoded video frame, say). `None`
@@ -106,6 +111,31 @@ impl Bitmap {
 
 /// Decodes PNG data to straight RGBA8, whatever its colour type and bit depth.
 pub fn decode_png(data: &[u8]) -> Option<Pixels> {
+    use nodalia_raster::png::{
+        chunks,
+        decode::{Decoder, Error},
+    };
+    let max_pixels = u64::from(MAX_BITMAP_EDGE).pow(2);
+    // EXIF can also follow the pixels. Only take the direct path when
+    // the metadata is unambiguous and no orientation change is needed.
+    let upright = !chunks(data).any(|(kind, _)| kind == b"eXIf")
+        || nodalia_raster::png::metadata::inspect(data, 8 << 20)
+            .is_ok_and(|(_, meta)| meta.exif.as_deref().is_none_or(|tag| nodalia_image_codecs::exif_orientation(tag) == 1));
+    if upright {
+        match Decoder::new(data, max_pixels, max_pixels * 8) {
+            Ok(reader) => {
+                let (width, height) = reader.dimensions();
+                if width > MAX_BITMAP_EDGE || height > MAX_BITMAP_EDGE {
+                    return None;
+                }
+                // Packed palettes, Adam7 and deep channels all land directly
+                // in the straight RGBA buffer the document keeps.
+                return Some(Pixels { width, height, rgba: reader.rgba8(max_pixels * 4).ok()? });
+            }
+            Err(Error::Unsupported) => {}
+            Err(_) => return None,
+        }
+    }
     let mut opts = nodalia_image_codecs::DecodeOptions::default();
     opts.limits.max_width = MAX_BITMAP_EDGE;
     opts.limits.max_height = MAX_BITMAP_EDGE;
@@ -140,73 +170,66 @@ impl std::fmt::Display for ImageError {
 
 impl std::error::Error for ImageError {}
 
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
 /// PNG or JPEG data as PNG: PNG passes through; JPEG is decoded and re-encoded losslessly.
 pub fn image_to_png(data: Vec<u8>) -> Result<Vec<u8>, ImageError> {
-    if data.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+    if data.starts_with(PNG_SIGNATURE) {
         return Ok(data);
     }
+    let px = jpeg_pixels(&data)?;
+    encode_png(px.width, px.height, &px.rgba).ok_or(ImageError::Unreadable)
+}
+
+fn jpeg_pixels(data: &[u8]) -> Result<Pixels, ImageError> {
     if !data.starts_with(&[0xff, 0xd8, 0xff]) {
         return Err(ImageError::UnknownFormat);
     }
     let mut opts = nodalia_image_codecs::DecodeOptions::default();
     opts.limits.max_width = MAX_BITMAP_EDGE;
     opts.limits.max_height = MAX_BITMAP_EDGE;
-    let img = nodalia_image_codecs::decode_as_with(nodalia_image_codecs::Format::Jpeg, &data, &opts).map_err(|_| ImageError::Unreadable)?;
+    let img = nodalia_image_codecs::decode_as_with(nodalia_image_codecs::Format::Jpeg, data, &opts).map_err(|_| ImageError::Unreadable)?;
     let (w, h) = img.dimensions();
     if w == 0 || h == 0 || w > MAX_BITMAP_EDGE || h > MAX_BITMAP_EDGE {
         return Err(ImageError::BadSize);
     }
-    encode_png(w, h, &img.to_rgba8()).ok_or(ImageError::Unreadable)
+    Ok(Pixels { width: w, height: h, rgba: img.to_rgba8() })
 }
 
 /// Straight RGBA8 pixels as PNG.
 fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
-    let img = nodalia_image_codecs::Image::from_u8(w, h, nodalia_image_codecs::ChannelLayout::Rgba, rgba.to_vec()).ok()?;
-    nodalia_image_codecs::encode(&img, nodalia_image_codecs::Format::Png, &nodalia_image_codecs::EncodeOptions::default()).ok()
+    nodalia_raster::encode::rgba8(w, h, rgba, nodalia_raster::encode::Color::Untagged).ok()
 }
 
 /// Bytes as base64 text in files.
 pub(crate) mod base64_bytes {
     use super::*;
 
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub fn encode(data: &[u8]) -> String {
-        nodalia_mime::base64::STANDARD.encode(data)
-    }
-
-    pub fn decode(text: &str) -> Option<Vec<u8>> {
-        let val = |c: u8| ALPHABET.iter().position(|&a| a == c).map(|v| v as u32);
-        let clean: Vec<u8> = text.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
-        if !clean.len().is_multiple_of(4) {
-            return None;
-        }
-        let mut out = Vec::with_capacity(clean.len() / 4 * 3);
-        for q in clean.chunks(4) {
-            let pad = q.iter().rev().take_while(|&&c| c == b'=').count();
-            if pad > 2 {
-                return None;
-            }
-            let mut n = 0u32;
-            for (i, &c) in q.iter().enumerate() {
-                n <<= 6;
-                if i < 4 - pad {
-                    n |= val(c)?;
-                }
-            }
-            let bytes = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
-            out.extend_from_slice(bytes.get(..3 - pad)?);
-        }
-        Some(out)
-    }
+    // Old documents may concatenate separately padded groups with whitespace.
+    pub use nodalia_base64::{decode_padded_blocks as decode, encode};
 
     pub fn serialize<S: Serializer>(data: &Arc<Vec<u8>>, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&encode(data))
+        s.collect_str(&nodalia_base64::display(data))
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<Vec<u8>>, D::Error> {
-        let text = String::deserialize(d)?;
-        decode(&text).map(Arc::new).ok_or_else(|| serde::de::Error::custom("bitmap data is not valid base64"))
+        struct Media;
+
+        impl serde::de::Visitor<'_> for Media {
+            type Value = Arc<Vec<u8>>;
+
+            fn expecting(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                out.write_str("a Base64 image or sound")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
+                decode(text).map(Arc::new).ok_or_else(|| E::custom("bitmap data is not valid base64"))
+            }
+        }
+
+        // Decode borrowed JSON text or the deserializer's temporary unescaped
+        // buffer before it expires. Neither path needs an extra owned String.
+        d.deserialize_str(Media)
     }
 }
 
@@ -238,6 +261,54 @@ mod tests {
     }
 
     #[test]
+    fn bitmap_payload_reads_legacy_groups_and_writes_one_canonical_string() {
+        let mut saved = serde_json::json!({"id": 7, "name": "icon", "width": 1, "height": 1, "png": "iQ= =\tUE4=\nRw=="});
+        let bitmap: Bitmap = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(bitmap.png.as_slice(), b"\x89PNG");
+        assert_eq!(serde_json::to_value(&bitmap).unwrap()["png"], "iVBORw==");
+        for bad in ["Zg==Z", "Zg==A===", "iQ==AA=A", "AA-_", "iQ==\u{a0}"] {
+            saved["png"] = serde_json::Value::from(bad);
+            assert!(serde_json::from_value::<Bitmap>(saved.clone()).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn embedded_media_streams_to_json_and_accepts_borrowed_or_escaped_input() -> Result<(), serde_json::Error> {
+        #[derive(Default)]
+        struct Output {
+            largest: usize,
+            bytes: Vec<u8>,
+        }
+
+        impl std::io::Write for Output {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.largest = self.largest.max(data.len());
+                self.bytes.extend_from_slice(data);
+                Ok(data.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let bytes: Vec<u8> = (0..=255).cycle().take(65_537).collect();
+        let image: Bitmap = serde_json::from_value(serde_json::json!({
+            "id": 8, "width": 1, "height": 1, "name": "sample", "png": base64_encode(&bytes)
+        }))?;
+        let mut output = Output::default();
+        serde_json::to_writer(&mut output, &image)?;
+        assert!(output.largest <= 1024);
+        assert_eq!(serde_json::from_slice::<Bitmap>(&output.bytes)?, image);
+        assert_eq!(serde_json::from_reader::<_, Bitmap>(&output.bytes[..])?, image);
+        let source = r#"{"id":2,"name":"cue","format":"wav","rate":8000,"channels":1,"frames":0,"data":"YQ==\nYg=="}"#;
+        let sound: crate::Sound = serde_json::from_str(source)?;
+        assert_eq!(sound.data.as_slice(), b"ab");
+        assert_eq!(serde_json::to_value(sound)?["data"], "YWI=");
+        Ok(())
+    }
+
+    #[test]
     fn base64_round_trips() {
         for data in [&b""[..], b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar", &[0, 255, 128, 7, 9]] {
             let e = base64_bytes::encode(data);
@@ -246,6 +317,47 @@ mod tests {
         assert_eq!(base64_bytes::encode(b"foobar"), "Zm9vYmFy");
         assert!(base64_bytes::decode("abc").is_none());
         assert!(base64_bytes::decode("ab$=").is_none());
+    }
+
+    #[test]
+    fn static_png_keeps_deep_rounding_and_enforces_the_edge_limit() {
+        use nodalia_raster::encode::{Color, Layout, samples8, samples16};
+        let mut png = samples16(2, 1, Layout::GrayAlpha, &[128, 0, 129, 32768], Color::Untagged).unwrap();
+        assert_eq!(decode_png(&png).unwrap().rgba, [0, 0, 0, 0, 1, 1, 1, 128]);
+        let crc = png.len() - 13;
+        png[crc] ^= 1;
+        assert!(decode_png(&png).is_none());
+        let w = MAX_BITMAP_EDGE + 1;
+        let wide = samples8(w, 1, Layout::Gray, &vec![0; w as usize], Color::Untagged).unwrap();
+        assert!(decode_png(&wide).is_none());
+    }
+
+    #[test]
+    fn png_with_orientation_keeps_the_original_bytes_and_upright_pixels() {
+        let pixels = [17, 20, 13, 0, 100, 200, 30, 255];
+        let mut png = png_of(2, 1, &pixels);
+        // Little-endian TIFF orientation 6 rotates this row clockwise.
+        let exif = b"\0\0\0\x1aeXIfII*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0\xb7H\x11)";
+        png.splice(33..33, exif.iter().copied());
+        let b = Bitmap::from_png(BitmapId(3), "upright", png.clone()).unwrap();
+        assert_eq!((b.width, b.height), (1, 2));
+        assert_eq!(b.pixels().unwrap().rgba, pixels);
+        assert_eq!(b.png.as_slice(), png);
+    }
+
+    #[test]
+    fn imported_pixels_survive_reopening_the_embedded_png() {
+        let data = vec![237, 7, 99, 0, 123, 45, 67, 128];
+        let b = Bitmap::from_rgba(BitmapId(1), "alpha", 2, 1, data.clone()).unwrap();
+        assert_eq!(decode_png(&b.png).unwrap().rgba, data);
+
+        use nodalia_image_codecs::{ChannelLayout, EncodeOptions, Format, Image, encode};
+        let rgb = Image::from_u8(2, 1, ChannelLayout::Rgb, vec![61, 93, 125, 32, 90, 245]).unwrap();
+        let jpeg = encode(&rgb, Format::Jpeg, &EncodeOptions::default()).unwrap();
+        let b = Bitmap::from_image(BitmapId(2), "photo", jpeg.clone()).unwrap();
+        assert_eq!(b.png.as_slice(), image_to_png(jpeg).unwrap());
+        assert_eq!(decode_png(&b.png).unwrap().rgba, b.pixels().unwrap().rgba);
+        assert_eq!(Bitmap::from_image(BitmapId(3), "bad", vec![0xff, 0xd8, 0xff]).err(), Some(ImageError::Unreadable));
     }
 
     #[test]

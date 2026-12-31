@@ -6,6 +6,12 @@ pull request that moves the interface to NDL (light and dark screenshots there).
 
 ## Current state
 
+PNG exports convert each premultiplied pixel into the scanline workspace in Foundation. Straight bitmap samples are borrowed directly. JPEG imports retain the decoded pixels alongside the new PNG. Foundation decodes upright static PNGs directly into the cached RGBA8 buffer, including interlaced and deep source images. EXIF rotation, animation and ambiguous metadata retain the compatibility reader. Saved PNG bytes remain untouched.
+
+Foundation indexes XFL shape edges by style and links contours in source order. The app maps commands to its own geometry. Each fill link is consumed once, even when many contours share a vertex.
+
+Screen Video stills use Foundation for tag scanning, zlib decoding and pixel conversion. Ánima supplies the scan and bitmap limits and labels unsupported codecs. The XFL and dotLottie adapters share Foundation bc35b75c. The independent miniz_oxide fixture writer is test-only in the Screen Video adapter.
+
 Pure-Rust 2D animation studio (egui/eframe 0.37, wgpu), MIT OR Apache-2.0. Every name is Ánima's
 (`anima`, `dev.danielmiguelt.Anima`). Cargo git dependencies come from getnodalia/foundation (the shared libraries at
 `vendor/craft-libs/pin-f0f4758`) and nodalia-design (`nodalia-update`). CI calls Foundation's
@@ -63,6 +69,11 @@ NDL colours rather than the Creator dialog frame.
 | Code signing (Windows, macOS notarization) | `release-*.yml` | optional secrets; without them packages are unsigned, which is Nodalia's default |
 
 ## Reusable Nodalia components
+
+Bitmap data uses Foundation’s `nodalia-base64` in both directions. Reading accepts
+ASCII whitespace and independently padded groups. Saving writes canonical Base64.
+SVG and HTML export append embedded PNGs directly into their output strings.
+Audio and XFL use Foundation XML 1.0 directly, with no XML compatibility patch.
 
 getnodalia/foundation (vendored crates, fonts, reusable workflows); nodalia-design
 (`nodalia-update`, `nodalia-theme`, the DMG background tool); nodalix-icon-theme (the icon at

@@ -6,7 +6,7 @@ look at frames and export through the same commands the app uses.
 
 ```sh
 anima-cli mcp                      # a new, empty document
-anima-cli mcp scene.anima       # open a document
+anima-cli mcp scene.ani       # open a document
 anima-cli mcp --sample             # the sample animation
 anima-cli mcp --bridge 9878        # the Ánima window you have open (below)
 ```
@@ -45,7 +45,7 @@ Most clients take a server entry like this one (use the full path to `anima-cli`
   "mcpServers": {
     "anima": {
       "command": "/path/to/anima-cli",
-      "args": ["mcp", "/path/to/scene.anima"]
+      "args": ["mcp", "/path/to/scene.ani"]
     }
   }
 }

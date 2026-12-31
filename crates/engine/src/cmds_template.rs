@@ -1,7 +1,7 @@
 //! Templates (ADR 0065): new documents from the templates Ánima ships with
 //! (`anima_doc::templates`, built by code) and from the user's own, which File › Save as
-//! Template keeps as plain `.anima` files with a picture beside them:
-//! `<folder>/<category>/<name>.anima` and `<name>.png`. The shell passes the folder (its
+//! Template keeps as plain `.ani` files with a picture beside them:
+//! `<folder>/<category>/<name>.ani` and `<name>.png`. The shell passes the folder (its
 //! settings folder's `Templates`); the engine never looks for it, as with recent files.
 
 use crate::params::*;
@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New from Template…",
             menu: "File",
             shortcut: None,
-            params: "{template? (a built-in template's id, from file.templates) | path? (a template file: any .anima opens as a new, untitled document)}",
+            params: "{template? (a built-in template's id, from file.templates) | path? (a template file: any .ani opens as a new, untitled document)}",
             mutates: false,
             run: new_from_template,
         },
@@ -43,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Save as Template…",
             menu: "File",
             shortcut: None,
-            params: "{folder (the user templates folder), name, category? (default “My Templates”), confirm? (to replace a template of that name)} → {path, thumbnail}: the document as it is, kept as <folder>/<category>/<name>.anima with a picture of its first frame; the open document is unchanged",
+            params: "{folder (the user templates folder), name, category? (default “My Templates”), confirm? (to replace a template of that name)} → {path, thumbnail}: the document as it is, kept as <folder>/<category>/<name>.ani with a picture of its first frame; the open document is unchanged",
             mutates: false,
             run: save_as_template,
         },
@@ -88,7 +88,15 @@ pub(crate) fn clean_name(raw: &str, what: &str) -> Result<String> {
 pub fn template_path(folder: &Path, category: &str, name: &str) -> Result<PathBuf> {
     let category = clean_name(category, "category")?;
     let name = clean_name(name, "template")?;
-    Ok(folder.join(category).join(format!("{name}.anima")))
+    Ok(folder.join(category).join(format!("{name}.{}", crate::format::EXTENSION)))
+}
+
+/// The template already kept where `path` would go, under the current extension or an older one.
+pub fn existing_template(path: &Path) -> Option<PathBuf> {
+    std::iter::once(crate::format::EXTENSION)
+        .chain(crate::format::OLDER_EXTENSIONS)
+        .map(|ext| path.with_extension(ext))
+        .find(|p| crate::vfs::is_file(p))
 }
 
 /// The picture kept beside a template file.
@@ -142,7 +150,7 @@ fn new_from_template(s: &mut Session, p: &Value) -> Result<Value> {
         (None, Some(path)) => {
             let path = PathBuf::from(path);
             if !path.extension().and_then(|e| e.to_str()).is_some_and(crate::format::is_native_extension) {
-                return Err(EngineError::Param("a template is an .anima document".into()));
+                return Err(EngineError::Param("a template is an .ani document".into()));
             }
             let name = path.file_stem().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             (format::load(&path)?, name)
@@ -179,17 +187,23 @@ fn category(p: &Value) -> Result<&str> {
     Ok(opt_str(p, "category")?.filter(|c| !c.trim().is_empty()).unwrap_or(DEFAULT_CATEGORY))
 }
 
-/// The template file the params name.
+/// The template file the params name: the one already there, or where a new one would go.
 pub(crate) fn target(p: &Value) -> Result<PathBuf> {
-    template_path(Path::new(str_req(p, "folder")?), category(p)?, str_req(p, "name")?)
+    let path = template_path(Path::new(str_req(p, "folder")?), category(p)?, str_req(p, "name")?)?;
+    Ok(existing_template(&path).unwrap_or(path))
 }
 
 fn save_as_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let path = target(p)?;
+    let replaced = target(p)?;
+    let path = replaced.with_extension(format::EXTENSION);
     if let Some(dir) = path.parent() {
         crate::vfs::create_dir_all(dir)?;
     }
     format::save(&s.doc, &path)?;
+    // A template saved under an older extension is replaced, not kept beside the new one.
+    if replaced != path && crate::vfs::is_file(&replaced) {
+        crate::vfs::remove_file(&replaced)?;
+    }
     // Its picture shows the guides too (they are much of what a template is).
     let thumb = thumbnail_path(&path);
     let picture = picture_png(&s.doc).and_then(|png| Ok(crate::vfs::write(&thumb, png)?));

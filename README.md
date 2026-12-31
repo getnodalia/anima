@@ -71,7 +71,7 @@ scripts and agents can run too.
   movie clips, buttons), filters, blend modes and scenes.
 - **Sound and interactivity.** Audio layers with waveforms and envelopes; frame scripts that
   control the timeline, tried in Test Movie.
-- **Files.** Its own `.anima` documents (JSON, documented); opens `.fla`, `.xfl` and XFL folders
+- **Files.** Its own `.ani` documents (JSON, documented); opens `.fla`, `.xfl` and XFL folders
   and imports SVG. Exports PNG frames and sequences, animated GIF and WebP, SVG frames, sprite
   sheets, Lottie and HTML, and WebM or MP4 through an ffmpeg you install.
 - **Your way of working.** Workspaces (Essentials, Animator, Designer), docking panels, a command
@@ -105,14 +105,14 @@ You need Rust 1.95 or later.
 git clone https://github.com/getnodalia/anima.git
 cd anima
 cargo run --release                     # the app, with the sample animation
-cargo run --release -- my-film.anima    # or a document of yours
+cargo run --release -- my-film.ani    # or a document of yours
 ```
 
 Linux needs the usual windowing and audio headers (Debian and Ubuntu: `libxkbcommon-dev
 libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libgtk-3-dev libasound2-dev`).
-The interface font (Inter) comes from the optional `NODALIA_FONTS_DIR` build input, a checkout of
+The interface font is Nodalia Arco. Its fallbacks for other scripts come from the optional `NODALIA_FONTS_DIR` build input, a checkout of
 [getnodalia/foundation's `nodalia/fonts`](https://github.com/getnodalia/foundation/tree/nodalia/fonts)
-branch; without it Ánima uses egui's built-in fonts. Setup, tests and build hygiene are in
+branch; without it those scripts use egui's built-in fonts. Setup, tests and build hygiene are in
 [docs/development.md](docs/development.md).
 
 ## Agents and the command line
@@ -123,7 +123,7 @@ Every menu item and tool is a command, so scripts and agents can do anything a p
 anima-cli info --sample
 anima-cli render --sample --frame 12 --out frame12.png
 anima-cli gif --sample --out animation.gif
-anima-cli exec --sample draw.rect '{"x":10,"y":10,"w":80,"h":40}' --save out.anima
+anima-cli exec --sample draw.rect '{"x":10,"y":10,"w":80,"h":40}' --save out.ani
 anima-cli commands                      # the command registry as JSON
 anima-cli serve --sample                # JSON lines on stdin and stdout
 anima-cli mcp                           # MCP server on stdio
@@ -141,7 +141,7 @@ about egui or windows.
 crates/geom, xml, plugins, audio, actions, guide   L0  geometry, XML, plug-ins, sound, timeline actions, user guide
 crates/doc, text                                   L1  document model and timeline evaluation; fonts and type layout
 crates/render, xfl, svg                            L2  CPU renderer (the reference); Animate and SVG import
-crates/engine, gpu                                 L3  session, undo, command registry, .anima format; wgpu stage
+crates/engine, gpu                                 L3  session, undo, command registry, .ani format; wgpu stage
 crates/cli                                         L4  anima-cli
 src/                                               L5  the egui interface
 ```

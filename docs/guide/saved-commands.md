@@ -65,8 +65,8 @@ commands, or that ask for something they may not do, are refused with the reason
 The same commands work [headless](working-headless.md):
 
 ```sh
-anima-cli run scene.anima "Turn and Fade.json" --save out.anima
-anima-cli exec scene.anima macro.run '{"path": "Turn and Fade.json"}'
+anima-cli run scene.ani "Turn and Fade.json" --save out.ani
+anima-cli exec scene.ani macro.run '{"path": "Turn and Fade.json"}'
 ```
 
 `anima-cli run` takes either a saved command or a plain list of `{cmd, params}`. Assistants

@@ -32,7 +32,7 @@ folder can't be opened there.
 ## Saving: your Animate file is never touched
 
 An opened Animate file comes in **untitled**. When you save, Ánima asks for a new name and
-writes an `.anima` document, so the original `.fla` or XFL is never overwritten. The status
+writes an `.ani` document, so the original `.fla` or XFL is never overwritten. The status
 bar reminds you: "Save to keep it as an Ánima document."
 
 Ánima doesn't save back to `.fla` or XFL.
@@ -122,7 +122,7 @@ Text is laid out with the fonts on your computer. If a font the document uses is
 example "Fonts not on this computer, drawn in Arial: Futura." Install the font and open the file
 again to see the text as designed.
 
-Once you save, the `.anima` document keeps the letter shapes, so it looks the same on
+Once you save, the `.ani` document keeps the letter shapes, so it looks the same on
 computers without the font.
 
 ## Old, damaged and unusual files
@@ -147,7 +147,7 @@ computers without the font.
 
 ## Tips
 
-* **Save straight away** as an `.anima` document, then read the report while the original is
+* **Save straight away** as an `.ani` document, then read the report while the original is
   still beside you to compare.
 * **Install the fonts** the document uses before opening it, so text lays out as designed.
 * **Re-save in Animate as XFL** when you can: an XFL folder keeps the original image and sound

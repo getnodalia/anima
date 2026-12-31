@@ -1,4 +1,4 @@
-//! The `.anima` native format: a versioned JSON envelope around the document.
+//! The `.ani` native format: a versioned JSON envelope around the document.
 
 use crate::EngineError;
 use anima_doc::{Document, path_table};
@@ -7,14 +7,14 @@ use nodalia_anima_format::PayloadDecoder;
 pub use nodalia_anima_format::{FORMAT_NAME, MAX_FILE_BYTES};
 
 /// The extension Ánima saves its documents with.
-pub const EXTENSION: &str = "anima";
-/// The extension documents saved before Ánima had its own name carry. They are the same format
-/// and keep opening, from the file dialog, a drop or a template folder.
-pub const LEGACY_EXTENSION: &str = "anicraft";
+pub const EXTENSION: &str = "ani";
+/// The extensions earlier documents carry. They are the same format and keep opening, from the
+/// file dialog, a drop or a template folder.
+pub const OLDER_EXTENSIONS: [&str; 2] = ["anima", "anicraft"];
 
-/// Whether `ext` names a native document, `.anima` or the older one, in any case.
+/// Whether `ext` names a native document, `.ani` or an older one, in any case.
 pub fn is_native_extension(ext: &str) -> bool {
-    ext.eq_ignore_ascii_case(EXTENSION) || ext.eq_ignore_ascii_case(LEGACY_EXTENSION)
+    std::iter::once(EXTENSION).chain(OLDER_EXTENSIONS).any(|native| ext.eq_ignore_ascii_case(native))
 }
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -80,7 +80,7 @@ pub fn to_json(doc: &Document) -> Result<String, EngineError> {
 
 pub fn from_json(text: &str) -> Result<Document, EngineError> {
     let env = nodalia_anima_format::read::<Arc<Path>, _>(text, &mut DocumentDecoder)
-        .map_err(|e| EngineError::Format(format!("not a valid .anima file: {e}")))?;
+        .map_err(|e| EngineError::Format(format!("not a valid .ani file: {e}")))?;
     if env.format != FORMAT_NAME {
         return Err(EngineError::Format(format!("unexpected format '{}'", env.format)));
     }
@@ -123,8 +123,8 @@ mod tests {
 
     #[test]
     fn documents_saved_before_the_rename_are_native_documents() {
-        let older = ["anicraft", "AniCraft"];
-        for ext in ["anima", "ANIMA"].into_iter().chain(older) {
+        let older = ["anima", "ANIMA", "anicraft", "AniCraft"];
+        for ext in ["ani", "ANI"].into_iter().chain(older) {
             assert!(is_native_extension(ext), "{ext}");
         }
         for ext in ["fla", "xfl", "json", "", "anim"] {
@@ -187,7 +187,7 @@ mod tests {
         let later_document = serde_json::to_string(&wire["document"]).unwrap();
         let json = format!("{{\n  \"format\":\"anicraft\",\n  \"version\":3,\n  \"document\":null,\n  \"document\":{later_document}\n}}");
         let error = from_json(&json).err().map(|e| e.to_string()).unwrap_or_default();
-        assert!(error.contains("not a valid .anima file: invalid type: null"), "{error}");
+        assert!(error.contains("not a valid .ani file: invalid type: null"), "{error}");
         assert!(error.contains("line 4"), "payload diagnostics keep source locations: {error}");
     }
 

@@ -8,12 +8,13 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+nodalia-base64.workspace = true
 nodalia-lottie.workspace = true
 nodalia-html.workspace = true
 anima-geom.workspace = true
 anima-doc.workspace = true
 rayon.workspace = true
-nodalia-image-codecs.workspace = true
+nodalia-raster.workspace = true
 thiserror.workspace = true
 # Lottie export writes JSON.
 serde_json.workspace = true

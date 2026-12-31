@@ -11,7 +11,7 @@
 //! drawing order. Written from the public description of the format; no Animate code involved.
 
 use anima_geom::{Path, Vec2};
-use std::collections::HashMap;
+use nodalia_xfl::edges::{Command, Point, Segment, StyleIndex};
 
 /// One segment in pixels: a line (`ctrl` = None) or a quadratic curve.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,10 +21,15 @@ pub struct Seg {
     pub to: Vec2,
 }
 
-impl Seg {
-    fn reversed(self) -> Seg {
-        Seg { from: self.to, ctrl: self.ctrl, to: self.from }
+impl From<Seg> for Segment {
+    fn from(seg: Seg) -> Self {
+        let point = |p: Vec2| Point { x: p.x, y: p.y };
+        Self { from: point(seg.from), control: seg.ctrl.map(point), to: point(seg.to) }
     }
+}
+
+fn pixel(p: Point) -> Vec2 {
+    Vec2::new(p.x, p.y)
 }
 
 /// An `<Edge>`: its fill styles (left, right), stroke style and segments.
@@ -36,89 +41,56 @@ pub struct Edge {
     pub segs: Vec<Seg>,
 }
 
-/// Decodes an `edges` attribute through nodalia-libs and maps its neutral geometry to Ánima.
+/// Decode directly into the app's geometry buffer.
 pub fn parse(s: &str) -> Vec<Seg> {
-    nodalia_xfl::edges::parse_edge_segments(s)
-        .into_iter()
-        .map(|segment| {
-            let point = |p: nodalia_xfl::edges::Point| Vec2::new(p.x, p.y);
-            Seg { from: point(segment.from), ctrl: segment.control.map(point), to: point(segment.to) }
-        })
-        .collect()
+    nodalia_xfl::edges::map_edge_segments(s, |s| Seg { from: pixel(s.from), ctrl: s.control.map(pixel), to: pixel(s.to) })
 }
 
-/// Hash key for an end point (to 1/100 px, which absorbs the format's rounding).
-fn key(p: Vec2) -> (i64, i64) {
-    ((p.x * 100.0).round() as i64, (p.y * 100.0).round() as i64)
+/// All styles share one index while a shape is imported.
+pub struct Paths<'a>(StyleIndex<'a, Seg>);
+
+impl<'a> Paths<'a> {
+    /// Index runs by their left fill, right fill and stroke.
+    pub fn new(edges: &'a [Edge]) -> Self {
+        let mut styles = StyleIndex::default();
+        for edge in edges {
+            styles.add(&edge.segs, edge.fill_left, edge.fill_right, edge.stroke);
+        }
+        Self(styles)
+    }
+
+    /// The closed contours for one fill.
+    pub fn fill(&self, style: u32) -> Path {
+        let mut path = Path::new();
+        self.0.fill(style, |c| append(&mut path, c));
+        path
+    }
+
+    /// The ordered runs for one stroke.
+    pub fn stroke(&self, style: u32) -> Path {
+        let mut path = Path::new();
+        self.0.stroke(style, |c| append(&mut path, c));
+        path
+    }
 }
 
-fn push_seg(path: &mut Path, s: &Seg) {
-    match s.ctrl {
-        Some(q) => path.quad_to(q, s.to),
-        None => path.line_to(s.to),
+fn append(path: &mut Path, command: Command) {
+    match command {
+        Command::Move(p) => path.move_to(pixel(p)),
+        Command::Line(p) => path.line_to(pixel(p)),
+        Command::Quad(q, p) => path.quad_to(pixel(q), pixel(p)),
+        Command::Close => path.close(),
     };
 }
 
 /// The region of fill style `style`, as closed loops.
 pub fn fill_path(edges: &[Edge], style: u32) -> Path {
-    let mut segs: Vec<Seg> = Vec::new();
-    for e in edges {
-        if e.fill_right == style {
-            segs.extend(e.segs.iter().copied());
-        }
-        if e.fill_left == style {
-            segs.extend(e.segs.iter().rev().map(|s| s.reversed()));
-        }
-    }
-    let mut by_start: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-    for (i, s) in segs.iter().enumerate() {
-        // Zero-length segments carry no area and would confuse the chaining.
-        if key(s.from) != key(s.to) {
-            by_start.entry(key(s.from)).or_default().push(i);
-        }
-    }
-    let mut used = vec![false; segs.len()];
-    let mut path = Path::new();
-    for first in 0..segs.len() {
-        if used.get(first).copied().unwrap_or(true) || segs.get(first).is_some_and(|s| key(s.from) == key(s.to)) {
-            continue;
-        }
-        let Some(&start) = segs.get(first) else { continue };
-        path.move_to(start.from);
-        let mut at = first;
-        while let Some(s) = segs.get(at).copied() {
-            if let Some(u) = used.get_mut(at) {
-                *u = true;
-            }
-            push_seg(&mut path, &s);
-            if key(s.to) == key(start.from) {
-                break;
-            }
-            let next = by_start.get(&key(s.to)).and_then(|v| v.iter().copied().find(|&j| !used.get(j).copied().unwrap_or(true)));
-            match next {
-                Some(j) => at = j,
-                None => break,
-            }
-        }
-        path.close();
-    }
-    path
+    Paths::new(edges).fill(style)
 }
 
 /// The stroked edges of stroke style `style`, in drawing order.
 pub fn stroke_path(edges: &[Edge], style: u32) -> Path {
-    let mut path = Path::new();
-    let mut last: Option<Vec2> = None;
-    for e in edges.iter().filter(|e| e.stroke == style) {
-        for s in &e.segs {
-            if last.is_none_or(|l| key(l) != key(s.from)) {
-                path.move_to(s.from);
-            }
-            push_seg(&mut path, s);
-            last = Some(s.to);
-        }
-    }
-    path
+    Paths::new(edges).stroke(style)
 }
 
 #[cfg(test)]
@@ -137,6 +109,19 @@ mod tests {
         assert_eq!(hex[0].from, Vec2::new(0.525, -1.0));
         assert_eq!(hex[0].to, Vec2::new(-0.025, 0.0));
         assert!(parse("!1 2|x").is_empty(), "stops at garbage, never panics");
+    }
+
+    #[test]
+    fn indexed_curves_keep_order_and_control_points_on_both_sides() {
+        let edges = [
+            Edge { fill_left: 2, fill_right: 1, stroke: 7, segs: parse("!0 0[2e+1 -20 40 0|0 0") },
+            Edge { fill_left: 0, fill_right: 1, stroke: 7, segs: parse("!0 0|20 20|0 0") },
+        ];
+        let paths = Paths::new(&edges);
+        assert_eq!(paths.fill(1).to_svg(), "M0 0Q1 -1 2 0L0 0ZM0 0L1 1L0 0Z");
+        assert_eq!(paths.fill(2).to_svg(), "M0 0L2 0Q1 -1 0 0Z");
+        assert_eq!(paths.stroke(7).to_svg(), "M0 0Q1 -1 2 0L0 0L1 1L0 0");
+        assert!(paths.stroke(8).is_empty());
     }
 
     #[test]
