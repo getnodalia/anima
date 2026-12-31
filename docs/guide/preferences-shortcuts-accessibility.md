@@ -82,8 +82,7 @@ Preferences.
 removes it again.
 
 Preferences also keep your shortcuts, onion skin options, Publish presets, recent files and
-whether the start screen shows. The start screen has its own checkbox: **Show this screen when
-Ánima starts**.
+whether the start screen shows (**Show the start screen**).
 
 ## Keyboard shortcuts
 
