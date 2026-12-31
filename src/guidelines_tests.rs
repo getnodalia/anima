@@ -115,11 +115,12 @@ fn palette_failures(name: &str, t: &crate::theme::Tokens) -> Vec<String> {
     need("on_fill on accent", t.on_fill, t.accent, 4.5);
     need("on_fill on danger", t.on_fill, t.danger, 4.5);
     // Marks on timeline blocks and the playhead's number; the blocks against the grid.
-    for (b, bg) in [("span", t.span), ("tween", t.tween), ("tween_shape", t.tween_shape), ("tween_motion", t.tween_motion), ("playhead", t.playhead)]
-    {
+    for (b, bg) in [("tween", t.tween), ("tween_shape", t.tween_shape), ("tween_motion", t.tween_motion)] {
         need(&format!("ink on {b}"), t.ink, bg, 4.5);
         need(&format!("{b} on panel"), bg, t.panel, 3.0);
     }
+    need("on_fill on playhead", t.on_fill, t.playhead, 4.5);
+    need("playhead on panel", t.playhead, t.panel, 3.0);
     // Shape hint letters (ink) on every marker colour.
     for (h, bg) in [("hint_unplaced", t.hint_unplaced), ("hint_start", t.hint_start), ("hint_end", t.hint_end)] {
         need(&format!("ink on {h}"), t.ink, bg, 4.5);
@@ -200,8 +201,12 @@ fn data_roles_are_monospace_and_prose_roles_are_not() {
     for t in [Type::Data, Type::DataSmall, Type::DataLarge, Type::Key, Type::Path] {
         assert_eq!(font(t).family, FontFamily::Monospace, "{t:?}");
     }
-    for t in [Type::Title, Type::Heading, Type::Body, Type::Label, Type::Caption] {
+    for t in [Type::Body, Type::Label, Type::Caption] {
         assert_eq!(font(t).family, FontFamily::Proportional, "{t:?}");
+    }
+    // Titles and headings are the same prose face, semibold.
+    for t in [Type::Title, Type::Heading] {
+        assert_eq!(font(t).family, FontFamily::Name("semibold".into()), "{t:?}");
     }
 }
 

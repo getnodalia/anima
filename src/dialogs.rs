@@ -663,7 +663,7 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                 section(ui, "prefs_sound", Section::Rule, tr!("Sound"), None, |ui| {
                     form_row(ui, LW, tr!("Playback volume"), |ui| {
                         let mut pct = (p.sound_volume * 100.0).round();
-                        if crate::a11y::slider(ui, &mut pct, 0.0..=100.0, tr!("Playback volume"), crate::a11y::SliderLook { suffix: " %", max_decimals: Some(0), step: Some(1.0), logarithmic: false }).changed() {
+                        if crate::a11y::slider(ui, &mut pct, 0.0..=100.0, tr!("Playback volume"), crate::a11y::SliderLook { suffix: " %", max_decimals: Some(0), step: Some(1.0), logarithmic: false, height: None }).changed() {
                             p.sound_volume = pct / 100.0;
                         }
                     });

@@ -77,7 +77,6 @@ pub enum Icon {
     InsertFrame,
     InsertKeyframe,
     InsertBlankKeyframe,
-    ClipStage,
     Plus,
     Trash,
     Copy,
@@ -93,7 +92,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 74] = [
+    pub const ALL: [Icon; 73] = [
         Icon::PanelProperties,
         Icon::PanelSwatches,
         Icon::PanelLibrary,
@@ -106,7 +105,6 @@ impl Icon {
         Icon::Trash,
         Icon::Copy,
         Icon::Ellipsis,
-        Icon::ClipStage,
         Icon::InsertFrame,
         Icon::InsertKeyframe,
         Icon::InsertBlankKeyframe,
@@ -237,7 +235,6 @@ impl Icon {
             Icon::InsertFrame => "frame-insert",
             Icon::InsertKeyframe => "keyframe-insert",
             Icon::InsertBlankKeyframe => "keyframe-blank-insert",
-            Icon::ClipStage => "crop",
             Icon::Plus => "plus",
             Icon::Trash => "delete",
             Icon::Copy => "copy",
@@ -343,7 +340,6 @@ impl Icon {
             Icon::InsertBlankKeyframe => ("anima-insert-blank-keyframe", false),
             // The stage with crop marks at its corners (Ánima original, on Lucide's grid):
             // Clip Content Outside the Stage.
-            Icon::ClipStage => ("anima-clip-stage", false),
             // New layer, Delete, Duplicate and a panel's options menu.
             Icon::Plus => ("plus", false),
             Icon::Trash => ("trash", false),

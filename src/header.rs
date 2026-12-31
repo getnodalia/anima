@@ -173,8 +173,12 @@ fn export_pill(app: &mut App, ui: &mut egui::Ui, rx: &mut f32, cy: f32) {
     }
 }
 
-/// Draws the top bar in `rect` and handles its clicks.
-pub fn show(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
+/// The least room the scene and the open symbols take beside the document's name.
+const SCENES_W: f32 = 150.0;
+
+/// Draws the top bar in `rect` and handles its clicks. Says whether the scene and the open symbols
+/// fitted beside the document's name (they take a row under the bar otherwise).
+pub fn show(app: &mut App, ui: &mut egui::Ui, rect: Rect) -> bool {
     let p = ui.painter().clone();
     // The bar is the window's frame around the islands: the window colour, no line under it.
     p.rect_filled(rect, 0.0, T.chrome);
@@ -241,11 +245,23 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     let name = app.s.path.as_ref().and_then(|p| p.file_name()).map_or_else(|| tr!("Untitled").to_string(), |n| n.to_string_lossy().into_owned());
     let title = if app.s.is_dirty() { tr!("{name} — Edited", name = name) } else { name };
     let (left, right) = (left_end + 4.0, center - total / 2.0 - 12.0);
+    // Each open symbol adds its name to the row.
+    let scenes_w = SCENES_W + 90.0 * app.s.editing.len() as f32;
+    let scenes = app.start.is_none() && right - left > scenes_w + 60.0;
+    let mut title_end = left;
     if right > left + 40.0 {
-        let mut job = egui::text::LayoutJob::simple_singleline(title, font(Type::Body), T.text);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(right - left);
+        let mut job = egui::text::LayoutJob::simple_singleline(title, font(Type::Heading), T.text);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(right - left - if scenes { scenes_w } else { 0.0 });
         let galley = p.layout_job(job);
         let at = pos2(left, cy - galley.size().y / 2.0);
+        title_end = at.x + galley.size().x;
         p.with_clip_rect(Rect::from_min_max(pos2(left, rect.min.y), pos2(right, rect.max.y))).galley(at, galley, T.text);
     }
+    if scenes {
+        let room = Rect::from_min_max(pos2(title_end + 12.0, rect.min.y), pos2(right, rect.max.y));
+        let mut row = ui.new_child(egui::UiBuilder::new().max_rect(room).id_salt("top_bar_scenes"));
+        row.set_clip_rect(room.intersect(ui.clip_rect()));
+        crate::panels::edit_bar(app, &mut row);
+    }
+    scenes
 }

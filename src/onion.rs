@@ -244,7 +244,11 @@ pub fn buttons(app: &mut App, ui: &mut egui::Ui) {
     {
         toggle_ghosts(app);
     }
-    if crate::timeline::icon_button(ui, tr!("Edit Multiple Frames"), Some(app.onion.edit_multiple), crate::icons::Icon::EditMultiple).clicked() {
+    // Editing several frames at once is in the menu beside it; its button shows while it is on, so
+    // nobody edits every frame without seeing why.
+    if app.onion.edit_multiple
+        && crate::timeline::icon_button(ui, tr!("Edit Multiple Frames"), Some(true), crate::icons::Icon::EditMultiple).clicked()
+    {
         toggle_edit_multiple(app);
     }
     let (rect, resp) = ui.allocate_exact_size(vec2(16.0, crate::theme::TARGET), Sense::click());

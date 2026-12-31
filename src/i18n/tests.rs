@@ -712,6 +712,23 @@ fn click_everything(what: &str, setup: impl FnOnce(&mut crate::app::App, &egui::
 }
 
 #[test]
+fn the_inspector_shows_the_object_or_the_frame() {
+    let names = |frame: bool| {
+        let (mut app, ctx) = pseudo_app(|a, _| a.props_frame = frame);
+        let mut nodes = Vec::new();
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(screen(), |ui| app.frame(ui));
+            out.textures_delta.clear();
+            nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+        }
+        nodes.into_iter().filter_map(|(_, n)| n.label().map(str::to_string)).collect::<Vec<_>>()
+    };
+    let label = pseudo::transform("Frame label");
+    assert!(!names(false).contains(&label), "the object's page leaves the frame out");
+    assert!(names(true).contains(&label), "the frame's page has its label");
+}
+
+#[test]
 fn every_control_can_be_used_in_the_pseudo_locale() {
     // Pressing every button, opening every list and stepping every number in the main states
     // of the window: nothing may panic, and what each one shows next (a popup, a status line,
