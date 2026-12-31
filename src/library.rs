@@ -60,6 +60,10 @@ pub struct LibraryView {
     preview: Option<Preview>,
     /// Where files dropped from the desktop land this frame (ADR 0059).
     pub drop_zone: DropZone,
+    /// The grid shows the sounds (else symbols and images).
+    pub sounds: bool,
+    /// Card pictures, redrawn when the document changes.
+    thumbs: HashMap<LibraryItem, (StateId, egui::TextureHandle)>,
 }
 
 /// The Library as a target for files dropped from the desktop (ADR 0059): the panel, and each
@@ -446,27 +450,81 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         }
         return;
     }
-    toolbar(app, ui);
+    // Without folders the items are a grid of pictures; with them, a tree.
+    let grid = app.s.doc.library_tree.folders.is_empty();
+    let many = app.s.doc.library_items().count() > 8;
+    if !grid || many || !app.library.filter.is_empty() {
+        toolbar(app, ui);
+    }
+    if grid {
+        kind_pills(app, ui);
+    }
     drag_ghost(app, ui.ctx());
     ui.add_space(4.0);
     let (uses, unused) = app.library.counts(&app.s);
-    let list = rows(&app.s.doc, &app.library, &uses);
+    let mut list = rows(&app.s.doc, &app.library, &uses);
+    if grid {
+        let sounds = app.library.sounds;
+        list.retain(|r| matches!(r.entry, LibraryEntry::Item(LibraryItem::Sound(_))) == sounds);
+    }
     let total = app.s.doc.library_items().count();
     let summary = if app.library.filter.trim().is_empty() {
         trn!("{n} item", "{n} items", total)
     } else {
         tr!("{shown} of {total}", shown = list.iter().filter(|r| matches!(r.entry, LibraryEntry::Item(_))).count(), total = total)
     };
-    ui.horizontal(|ui| {
-        ui.label(text(Type::Caption, summary));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text(Type::Caption, tr!("Uses"))));
-    });
-    list_ui(app, ui, &list, &unused);
+    if !grid {
+        ui.horizontal(|ui| {
+            ui.label(text(Type::Caption, summary));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text(Type::Caption, tr!("Uses"))));
+        });
+    }
+    list_ui(app, ui, &list, &unused, grid);
+    if !grid || !app.library.sel.is_empty() {
+        ui.add_space(4.0);
+        actions_row(app, ui);
+        ui.add_space(6.0);
+        if !grid {
+            preview(app, ui);
+        }
+        properties(app, ui);
+    }
+}
+
+/// The grid's two kinds: symbols (with images) and sounds, and the import button.
+fn kind_pills(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(4.0);
-    actions_row(app, ui);
-    ui.add_space(6.0);
-    preview(app, ui);
-    properties(app, ui);
+    // Wraps in a narrow dock or with long names.
+    ui.horizontal_wrapped(|ui| {
+        for (sounds, label) in [(false, tr!("Symbols")), (true, tr!("Sounds"))] {
+            let on = app.library.sounds == sounds;
+            let button = egui::Button::new(text(Type::Body, label))
+                .truncate()
+                .fill(if on { T.active } else { T.field })
+                .corner_radius(egui::CornerRadius::same(crate::theme::PILL_RADIUS));
+            if ui.add(button).clicked() {
+                app.library.sounds = sounds;
+            }
+        }
+        let (r, _) = ui.allocate_exact_size(vec2(TARGET, TARGET), Sense::hover());
+        if crate::dock_ui::icon_button(ui, r, egui::Id::unique("library_import"), Icon::Plus, tr!("Import"), None).clicked() {
+            app.invoke("file.import");
+        }
+    });
+    ui.add_space(8.0);
+}
+
+/// The picture on a grid card, cached until the document changes.
+fn thumb(app: &mut App, ctx: &egui::Context, item: LibraryItem, area: Rect) -> Option<egui::TextureHandle> {
+    let state = app.s.state;
+    if let Some((at, t)) = app.library.thumbs.get(&item)
+        && *at == state
+    {
+        return Some(t.clone());
+    }
+    let t = picture(ctx, &app.s.doc, item, area)?;
+    app.library.thumbs.insert(item, (state, t.clone()));
+    Some(t)
 }
 
 /// Search, sort, and the panel's menu.
@@ -532,27 +590,61 @@ pub fn select_unused(app: &mut App) {
     app.status_ok(trn!("{n} unused item selected", "{n} unused items selected", unused.len()));
 }
 
-fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<LibraryItem>) {
+fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<LibraryItem>, grid: bool) {
     let mut toggle: Option<FolderId> = None;
     let mut clicked: Option<(LibraryEntry, Modifiers)> = None;
     let mut activate: Option<LibraryEntry> = None;
     let mut rename: Option<LibraryEntry> = None;
     let mut dropped: Option<(Vec<LibraryEntry>, Option<FolderId>)> = None;
-    let scroll = egui::ScrollArea::vertical().id_salt("lib").max_height(200.0).auto_shrink([false, true]).show(ui, |ui| {
-        for row in list {
+    let tall = if grid { (ui.available_height() - 4.0).max(200.0) } else { 200.0 };
+    let scroll = egui::ScrollArea::vertical().id_salt("lib").max_height(tall).auto_shrink([false, true]).show(ui, |ui| {
+        // Two cards to a row in the grid.
+        let width = ui.available_width();
+        let card = vec2((width - 10.0) / 2.0, (width - 10.0) / 2.0 * 0.66 + 24.0);
+        let area = grid.then(|| {
+            let rows = list.len().div_ceil(2);
+            ui.allocate_exact_size(vec2(width, rows as f32 * (card.y + 10.0)), Sense::hover()).0
+        });
+        for (n, row) in list.iter().enumerate() {
             let selected = app.library.sel.contains(&row.entry);
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TARGET), Sense::click_and_drag());
+            let (r, resp) = match area {
+                Some(a) => {
+                    let min = a.min + vec2((n % 2) as f32 * (card.x + 10.0), (n / 2) as f32 * (card.y + 10.0));
+                    let r = Rect::from_min_size(min, card);
+                    (r, ui.interact(r, egui::Id::unique(("lib_card", row.entry)), Sense::click_and_drag()))
+                }
+                None => ui.allocate_exact_size(vec2(ui.available_width(), TARGET), Sense::click_and_drag()),
+            };
+            if let Some(_a) = area {
+                let picture_rect = Rect::from_min_size(r.min, vec2(r.width(), r.height() - 24.0));
+                let fill = if resp.hovered() { T.hover } else { T.field };
+                ui.painter().rect_filled(picture_rect, 12.0, fill);
+                if let LibraryEntry::Item(item) = row.entry {
+                    let ctx = ui.ctx().clone();
+                    let inner = picture_rect.shrink(10.0);
+                    if let Some(t) = thumb(app, &ctx, item, inner) {
+                        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+                        ui.painter().image(t.id(), inner, uv, egui::Color32::WHITE);
+                    } else if matches!(item, LibraryItem::Sound(_)) {
+                        icons::paint(ui.painter(), Rect::from_center_size(inner.center(), vec2(24.0, 24.0)), Icon::Sound, color(Type::Body));
+                    }
+                }
+                if selected {
+                    ui.painter().rect_stroke(picture_rect, 12.0, Stroke::new(2.0, T.accent), StrokeKind::Inside);
+                }
+            }
             let p = ui.painter();
-            if selected || resp.hovered() {
+            if area.is_none() && (selected || resp.hovered()) {
                 p.rect_filled(r, T.rc(), if selected { T.accent_dim } else { T.hover });
             }
-            if selected {
+            if area.is_none() && selected {
                 p.rect_filled(Rect::from_min_size(r.left_top(), vec2(3.0, r.height())), 0.0, T.accent);
             }
             let indent = 6.0 + row.depth as f32 * 14.0;
             let chevron = Rect::from_center_size(pos2(r.left() + indent + 6.0, r.center().y), vec2(12.0, 12.0));
             let icon = Rect::from_center_size(pos2(r.left() + indent + 22.0, r.center().y), vec2(14.0, 14.0));
             match row.entry {
+                _ if area.is_some() => {}
                 LibraryEntry::Folder(_) => {
                     icons::paint(p, chevron, if row.open { Icon::ChevronDown } else { Icon::ChevronRight }, T.icon);
                     icons::paint(p, icon.expand(1.0), if row.open { Icon::FolderOpen } else { Icon::Folder }, color(Type::Body));
@@ -569,10 +661,15 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
                 LibraryEntry::Item(LibraryItem::Sound(_)) => icons::paint(p, icon.expand(1.0), Icon::Sound, color(Type::Body)),
                 LibraryEntry::Item(LibraryItem::Bitmap(_)) => icons::paint(p, icon.expand(1.0), Icon::Image, color(Type::Body)),
             }
-            let name_rect = Rect::from_min_max(pos2(icon.right() + 8.0, r.top()), pos2(r.right() - 40.0, r.bottom()));
+            let name_rect = match area {
+                Some(_) => Rect::from_min_max(pos2(r.left() + 2.0, r.bottom() - 22.0), r.max),
+                None => Rect::from_min_max(pos2(icon.right() + 8.0, r.top()), pos2(r.right() - 40.0, r.bottom())),
+            };
             let uses_text = row.uses.map(|n| n.to_string()).unwrap_or_default();
             let is_unused = matches!(row.entry, LibraryEntry::Item(i) if unused.contains(&i));
-            if let Some(n) = row.uses {
+            if let Some(n) = row.uses
+                && area.is_none()
+            {
                 p.text(
                     r.right_center() - vec2(8.0, 0.0),
                     Align2::RIGHT_CENTER,
@@ -609,7 +706,7 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
                 let c = if is_unused { T.text_dim } else { color(Type::Body) };
                 let galley = ui.painter().layout_no_wrap(row.name.clone(), font(Type::Body), c);
                 let clip = ui.painter().with_clip_rect(name_rect.intersect(ui.clip_rect()));
-                clip.galley(pos2(name_rect.left(), r.center().y - galley.size().y / 2.0), galley, c);
+                clip.galley(pos2(name_rect.left(), name_rect.center().y - galley.size().y / 2.0), galley, c);
             }
             let used_note = match row.uses {
                 Some(0) => tr!("not used").to_string(),
@@ -651,7 +748,8 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
                 clicked = Some((row.entry, ui.input(|i| i.modifiers)));
             }
             if resp.double_clicked() {
-                let on_name = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| p.x >= name_rect.left());
+                let on_name =
+                    ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| name_rect.contains(p) || (area.is_none() && p.x >= name_rect.left()));
                 if on_name {
                     rename = Some(row.entry);
                 } else {

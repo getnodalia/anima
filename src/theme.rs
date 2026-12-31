@@ -422,6 +422,8 @@ impl Tokens {
 
 /// Smallest click target (WCAG 2.5.8 asks for 24 × 24; we use 28).
 pub const TARGET: f32 = 28.0;
+/// The radius that rounds a button into a pill.
+pub const PILL_RADIUS: u8 = 14;
 /// The rulers' thickness along the stage's top and left edges (ADR 0076).
 pub const RULER: f32 = 18.0;
 /// Tool buttons in the tools bar, and the glyph inside them.

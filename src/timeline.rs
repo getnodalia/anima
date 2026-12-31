@@ -1186,7 +1186,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 T.span
             };
             let mark = if empty && !tweened { T.text } else { T.ink };
-            cp.rect_filled(span, SQUARE, fill);
+            cp.rect_filled(span, 5.0, fill);
             // A muted layer's waveform is faint (ADR 0039).
             let wave = if layer.muted {
                 T.text_faint
@@ -1762,8 +1762,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             first = first_row + 1,
             last = (first_row + rows_visible).min(n_layers)
         );
-        // In the "Layers" header row, never over a layer row.
-        painter.text(pos2(grid.left() - 8.0, ruler.center().y), Align2::RIGHT_CENTER, more, font(Type::Caption), color(Type::Caption));
+        // In the "Layers" header row beside its title, when it fits before the column icons;
+        // never over a layer row.
+        let title = painter.layout_no_wrap(tr!("Layers").to_string(), font(Type::Heading), color(Type::Heading)).rect.width();
+        let galley = painter.layout_no_wrap(more.to_string(), font(Type::Caption), color(Type::Caption));
+        let at = pos2(body.left() + 18.0 + title, ruler.center().y - galley.rect.height() * 0.5);
+        if at.x + galley.rect.width() < grid.left() - 110.0 {
+            painter.galley(at, galley, color(Type::Caption));
+        }
     }
     {
         painter.rect_filled(footer, 0.0, T.panel_alt);

@@ -438,7 +438,8 @@ fn tools_bar(app: &mut App, ui: &mut egui::Ui, side: Side, layout: &Layout, acts
     let id = if side == Side::Left { Id::unique("tools") } else { Id::unique(("tools", side)) };
     let margin =
         if side.stacks() { egui::Margin { left: 0, right: 0, top: 6, bottom: 8 } } else { egui::Margin { left: 6, right: 8, top: 0, bottom: 0 } };
-    let frame = theme::island_frame(T.panel).inner_margin(margin);
+    // Across the top or bottom the island is only as wide as the tools.
+    let frame = theme::island_frame(if side.stacks() { T.panel } else { T.chrome }).inner_margin(margin);
     let panel = match side {
         Side::Left => egui::Panel::left(id),
         Side::Right => egui::Panel::right(id),
@@ -452,12 +453,28 @@ fn tools_bar(app: &mut App, ui: &mut egui::Ui, side: Side, layout: &Layout, acts
             ui.add_space(4.0);
             crate::panels::tools(app, ui, crate::panels::ToolFlow::Column);
         } else {
-            ui.horizontal(|ui| {
+            let key = Id::unique(("tools_width", side));
+            let width = ui.ctx().data(|d| d.get_temp::<f32>(key)).unwrap_or(0.0);
+            let lead = ((ui.available_width() - width) * 0.5).max(0.0);
+            let behind = ui.painter().add(egui::Shape::Noop);
+            let row = ui.horizontal(|ui| {
+                ui.add_space(lead);
                 let (r, _) = ui.allocate_exact_size(vec2(GRIP, ui.available_height()), Sense::hover());
                 grip(ui, r, false, Where::Bar(side), layout, acts);
                 ui.add_space(4.0);
                 crate::panels::tools(app, ui, crate::panels::ToolFlow::Row);
             });
+            // What the row took, less the lead and the scroll area's spare room.
+            let used = crate::panels::tools_row_width(ui.ctx()) + GRIP + 12.0;
+            if (used - width).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(key, used));
+                ui.ctx().request_repaint();
+            }
+            let pill = Rect::from_min_size(
+                pos2(row.response.rect.left() + lead - 6.0, row.response.rect.top()),
+                vec2(used + 12.0, row.response.rect.height()),
+            );
+            ui.painter().set(behind, egui::Shape::rect_filled(pill.intersect(ui.max_rect()), theme::PILL_RADIUS, T.panel));
         }
     });
     theme::round_island(ui.painter(), shown.response.rect);
@@ -625,7 +642,8 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
     let at = Where::Docked { side, folded: g.folded, tabs: g.tabs.len() };
     let p = ui.painter().clone();
     p.rect_filled(rect, theme::SQUARE, T.panel_alt);
-    p.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, T.border));
+    // The fold and collapse buttons show when the pointer is on the header.
+    let near = ui.rect_contains_pointer(rect);
     // Fold: the group keeps only its header, giving the others its room.
     let chevron = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(22.0, 22.0));
     let resp = ui.interact(chevron, Id::unique(("dock_fold", shown.id())), Sense::click());
@@ -634,12 +652,14 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
     resp.widget_info(|| egui::WidgetInfo::selected(Role::DisclosureTriangle, true, open, name));
     a11y::focus_ring(ui, &resp);
     let hot = resp.hovered() || resp.has_focus();
-    crate::icons::paint(
-        &p,
-        Rect::from_center_size(chevron.center(), vec2(14.0, 14.0)),
-        if open { Icon::ChevronDown } else { Icon::ChevronRight },
-        if hot { T.text } else { T.text_dim },
-    );
+    if near || hot || !open {
+        crate::icons::paint(
+            &p,
+            Rect::from_center_size(chevron.center(), vec2(14.0, 14.0)),
+            if open { Icon::ChevronDown } else { Icon::ChevronRight },
+            if hot { T.text } else { T.text_dim },
+        );
+    }
     if resp.on_hover_text(if open { tr!("Fold this panel group") } else { tr!("Unfold this panel group") }).clicked() {
         acts.push(Act::Fold(shown));
     }
@@ -649,7 +669,13 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
         let r = Rect::from_center_size(pos2(right - MENU_W * 0.5 + 2.0, rect.center().y), vec2(MENU_W - 4.0, 24.0));
         right -= MENU_W - 2.0;
         let icon = if side == Side::Left { Icon::First } else { Icon::Last };
-        if icon_button(ui, r, Id::unique(("dock_collapse", side)), icon, tr!("Collapse to icons"), None).clicked() {
+        let id = Id::unique(("dock_collapse", side));
+        let shows = near || ui.memory(|m| m.has_focus(id));
+        let mut quiet = ui.new_child(egui::UiBuilder::new().max_rect(r));
+        if !shows {
+            quiet.set_opacity(0.0);
+        }
+        if icon_button(&mut quiet, r, id, icon, tr!("Collapse to icons"), None).clicked() {
             acts.push(Act::Collapse(side, true));
         }
     }
@@ -795,7 +821,11 @@ pub(crate) fn tab_row(
         let on = i == active.min(tabs.len().saturating_sub(1));
         // Dragged, the tab moves its panel (a drag begins only once the pointer moves, so a
         // click still shows it).
-        let r = ui.selectable_label(on, text(Type::Heading, crate::i18n::t(tab.label()))).interact(Sense::drag());
+        let label = text(Type::Heading, crate::i18n::t(tab.label())).color(if on { theme::color(Type::Heading) } else { T.text_dim });
+        let pill = egui::Button::selectable(on, label)
+            .fill(if on && tabs.len() > 1 { T.field } else { egui::Color32::TRANSPARENT })
+            .corner_radius(theme::PILL_RADIUS);
+        let r = ui.add(pill).interact(Sense::drag());
         if r.drag_started() && app.dock_view.drag.is_none() {
             app.dock_view.drag = Some(Drag::Panel(*tab));
             let vp = ui.ctx().viewport_id();
@@ -843,17 +873,17 @@ fn tab_widget(
     let name = crate::i18n::t(tab.label());
     resp.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, active, name));
     let p = ui.painter().with_clip_rect(shown.intersect(ui.painter().clip_rect()));
-    if resp.hovered() && !active {
-        p.rect_filled(r, T.rc(), T.hover);
+    // The shown tab of several sits on a pill.
+    if active && several {
+        p.rect_filled(r, theme::PILL_RADIUS, T.field);
+    } else if resp.hovered() && !active {
+        p.rect_filled(r, theme::PILL_RADIUS, T.hover);
     }
     let colour = if active { theme::color(Type::Heading) } else { T.text_dim };
     // Drawn inside the strip only: never over the buttons.
     p.galley_with_override_text_color(pos2(r.left() + TAB_PAD * 0.5, r.center().y - galley.rect.height() * 0.5), galley.clone(), colour);
-    if active && several {
-        p.rect_filled(Rect::from_min_max(pos2(r.left() + 6.0, r.bottom() - 2.0), pos2(r.right() - 6.0, r.bottom())), theme::SQUARE, T.accent);
-    }
     if resp.has_focus() {
-        p.rect_stroke(r, T.rc(), Stroke::new(2.0, T.accent), StrokeKind::Inside);
+        p.rect_stroke(r, theme::PILL_RADIUS, Stroke::new(2.0, T.accent), StrokeKind::Inside);
     }
     resp
 }

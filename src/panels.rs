@@ -89,7 +89,9 @@ pub fn tools(app: &mut App, ui: &mut egui::Ui, flow: ToolFlow) {
         }
         ToolFlow::Row => {
             egui::ScrollArea::horizontal().id_salt("tools_row").scroll_bar_visibility(hidden).show(ui, |ui| {
-                egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 6)).show(ui, |ui| ui.horizontal(|ui| tool_items(app, ui, area, flow)));
+                let row =
+                    egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 6)).show(ui, |ui| ui.horizontal(|ui| tool_items(app, ui, area, flow)));
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("tools_row_width"), row.response.rect.width()));
             });
         }
         ToolFlow::Grid => {
@@ -101,6 +103,11 @@ pub fn tools(app: &mut App, ui: &mut egui::Ui, flow: ToolFlow) {
             });
         }
     }
+}
+
+/// How wide the tools are in a row, as last drawn.
+pub fn tools_row_width(ctx: &egui::Context) -> f32 {
+    ctx.data(|d| d.get_temp::<f32>(egui::Id::unique("tools_row_width"))).unwrap_or(0.0)
 }
 
 fn tool_items(app: &mut App, ui: &mut egui::Ui, area: Rect, flow: ToolFlow) {
@@ -3450,7 +3457,8 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                                 Some(crate::ease_editor::Picked::Edit) => crate::ease_editor::open_here(app),
                                 None => {}
                             }
-                            if ui.button("✎").on_hover_text(tr!("Edit Ease…")).named(tr!("Edit Ease…")).clicked() {
+                            let (r, _) = ui.allocate_exact_size(vec2(crate::theme::TARGET, crate::theme::TARGET), Sense::hover());
+                            if crate::dock_ui::icon_button(ui, r, egui::Id::unique("edit_ease"), Icon::Pencil, tr!("Edit Ease…"), None).clicked() {
                                 crate::ease_editor::open_here(app);
                             }
                         });
