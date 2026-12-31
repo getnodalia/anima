@@ -114,6 +114,8 @@ pub struct SliderLook {
     pub max_decimals: Option<usize>,
     pub step: Option<f64>,
     pub logarithmic: bool,
+    /// The capsule's height, for a small slider in a row of icons.
+    pub height: Option<f32>,
 }
 
 /// A slider and its number field, both named. (egui's own number field beside a slider is
@@ -127,6 +129,9 @@ pub fn slider<N: egui::emath::Numeric>(
     look: SliderLook,
 ) -> Response {
     let mut s = nodalia_theme::slider::Slider::new(&mut *value, range.clone()).show_value(false).logarithmic(look.logarithmic);
+    if let Some(h) = look.height {
+        s = s.height(h);
+    }
     if let Some(step) = look.step {
         s = s.step_by(step);
     }
@@ -804,7 +809,7 @@ mod tests {
             return; // macOS keeps its own menu conventions (ADR 0064).
         }
         use egui::{Key, Modifiers as M};
-        let (_, mut app, ctx) = tree(|_, _| {});
+        let (_, mut app, ctx) = tree(|app, _| app.prefs.inline_menu_bar = true);
         let tops = app.menu_keys.top_ids().to_vec();
         assert_eq!(tops.len(), crate::menus::TOP_MENUS.len());
         let focused = |ctx: &egui::Context| ctx.memory(|m| m.focused());
@@ -955,7 +960,10 @@ mod tests {
 
     #[test]
     fn ctrl_f6_moves_focus_through_the_panels_and_back() {
-        let (_, mut app, ctx) = tree(|_, _| {});
+        let (_, mut app, ctx) = tree(|app, _| {
+            app.dock = crate::dock::classic();
+            app.prefs.inline_menu_bar = true;
+        });
         let mut seen = Vec::new();
         // Each docked panel in Essentials is a stop (ADR 0075); the Motion Editor and the Movie
         // Explorer are behind other tabs, so they are skipped.

@@ -11,6 +11,7 @@ fn opened() -> (App, egui::Context) {
     let ctx = egui::Context::default();
     let session = anima_engine::Session::new(anima_engine::doc::sample::demo());
     let mut app = App::with_context(&ctx, session, Some(std::path::PathBuf::from("unused.png")));
+    app.dock = crate::dock::classic();
     settle(&ctx, &mut app);
     (app, ctx)
 }

@@ -702,11 +702,30 @@ fn click_everything(what: &str, setup: impl FnOnce(&mut crate::app::App, &egui::
         // Installed font families, and languages, are listed by their own names.
         let mut fonts: BTreeSet<String> = app.system_fonts.as_ref().map(|f| f.families.iter().cloned().collect()).unwrap_or_default();
         fonts.extend(offered().into_iter().map(|(_, name)| name.to_string()));
+        // The document's own font lists (Find and Replace) name the engine's families.
+        fonts.extend(app.font_families.iter().flatten().cloned());
         found.extend(plain_names(what, &app, nodes.clone()).into_iter().filter(|f| !fonts.iter().any(|name| f.ends_with(&format!("{name:?}")))));
     }
     found.sort();
     found.dedup();
     found
+}
+
+#[test]
+fn the_inspector_shows_the_object_or_the_frame() {
+    let names = |frame: bool| {
+        let (mut app, ctx) = pseudo_app(|a, _| a.props_frame = frame);
+        let mut nodes = Vec::new();
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(screen(), |ui| app.frame(ui));
+            out.textures_delta.clear();
+            nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+        }
+        nodes.into_iter().filter_map(|(_, n)| n.label().map(str::to_string)).collect::<Vec<_>>()
+    };
+    let label = pseudo::transform("Frame label");
+    assert!(!names(false).contains(&label), "the object's page leaves the frame out");
+    assert!(names(true).contains(&label), "the frame's page has its label");
 }
 
 #[test]

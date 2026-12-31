@@ -77,6 +77,21 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> f32 {
     end
 }
 
+/// The top menus as submenus of the main menu (≡), for the bar without a menu row.
+pub fn column(app: &mut App, ui: &mut egui::Ui) {
+    let cmds = commands();
+    for (top, label) in TOP_MENUS.into_iter().zip(top_labels()) {
+        ui.menu_button(label.as_str(), |ui| {
+            ui.set_min_width(230.0);
+            ui.ctx().accesskit_node_builder(ui.layer_id().id.with("move"), |n| {
+                n.set_role(egui::accesskit::Role::Menu);
+                n.set_label(label.as_str());
+            });
+            menu_contents(app, ui, top, &cmds);
+        });
+    }
+}
+
 /// The top menus' titles in the interface language.
 fn top_labels() -> Vec<String> {
     TOP_MENUS.iter().map(|t| crate::i18n::t(t).to_string()).collect()

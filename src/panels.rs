@@ -3,7 +3,7 @@
 use crate::a11y::{self, Named};
 use crate::app::{App, Tool};
 use crate::icons::{self, Icon};
-use crate::theme::{Section, T, TARGET, TOOL_BUTTON, TOOL_ICON, Type, color, section, text, to_color32, with_type};
+use crate::theme::{Section, T, TARGET, TOOL_BUTTON, TOOL_ICON, Type, section, text, to_color32, with_type};
 use anima_engine::doc::{
     ColorEffect, ColorStyle, ElementKind, LibraryItem, LineType, MAX_PATH_OFFSET, Paint, Rgba, SymbolKind, TextKind, evaluate_layer_elements,
 };
@@ -89,7 +89,9 @@ pub fn tools(app: &mut App, ui: &mut egui::Ui, flow: ToolFlow) {
         }
         ToolFlow::Row => {
             egui::ScrollArea::horizontal().id_salt("tools_row").scroll_bar_visibility(hidden).show(ui, |ui| {
-                egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 6)).show(ui, |ui| ui.horizontal(|ui| tool_items(app, ui, area, flow)));
+                let row =
+                    egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 2)).show(ui, |ui| ui.horizontal(|ui| tool_items(app, ui, area, flow)));
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("tools_row_width"), row.response.rect.width()));
             });
         }
         ToolFlow::Grid => {
@@ -103,9 +105,19 @@ pub fn tools(app: &mut App, ui: &mut egui::Ui, flow: ToolFlow) {
     }
 }
 
+/// How wide the tools are in a row, as last drawn.
+pub fn tools_row_width(ctx: &egui::Context) -> f32 {
+    ctx.data(|d| d.get_temp::<f32>(egui::Id::unique("tools_row_width"))).unwrap_or(0.0)
+}
+
 fn tool_items(app: &mut App, ui: &mut egui::Ui, area: Rect, flow: ToolFlow) {
+    // In the pill above the stage every tool shows at the usual window size.
+    let side = if flow == ToolFlow::Row { TARGET } else { TOOL_BUTTON };
+    if flow == ToolFlow::Row {
+        ui.spacing_mut().item_spacing.x = 3.0;
+    }
     for tool in Tool::ALL {
-        let (rect, resp) = ui.allocate_exact_size(vec2(TOOL_BUTTON, TOOL_BUTTON), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(vec2(side, side), Sense::click());
         let active = app.tool == tool;
         // The active tool sits on a lighter gray block with a white icon; the rest are a
         // step dimmer, so the one in hand stands out without colour.
@@ -151,16 +163,10 @@ fn tool_items(app: &mut App, ui: &mut egui::Ui, area: Rect, flow: ToolFlow) {
             // Tool groups: select, draw by hand, shapes, view.
             match flow {
                 ToolFlow::Column => {
-                    ui.add_space(3.0);
-                    let y = ui.cursor().top();
-                    ui.painter().line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(1.0, T.border));
-                    ui.add_space(4.0);
+                    ui.add_space(8.0);
                 }
                 ToolFlow::Row => {
-                    ui.add_space(3.0);
-                    let x = ui.cursor().left();
-                    ui.painter().line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0, T.border));
-                    ui.add_space(4.0);
+                    ui.add_space(8.0);
                 }
                 ToolFlow::Grid => ui.add_space(6.0),
             }
@@ -168,7 +174,7 @@ fn tool_items(app: &mut App, ui: &mut egui::Ui, area: Rect, flow: ToolFlow) {
     }
     // Snap to Objects (Animate's magnet, ADR 0042): on, dragged points and selections snap
     // to points, lines and fill edges.
-    let (rect, resp) = ui.allocate_exact_size(vec2(TOOL_BUTTON, TOOL_BUTTON), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(side, side), Sense::click());
     let on = app.s.style.snap_objects;
     let bg = if on {
         T.active
@@ -212,24 +218,24 @@ Dragged points and selections snap to points, lines and fill edges within 10 pix
 /// left, the fill behind it. A click on either opens the colour picker (#246); the colour is
 /// the tools' (what they draw next) and, with shapes selected, theirs too.
 fn tool_swatches(app: &mut App, ui: &mut egui::Ui) {
-    let (r, _) = ui.allocate_exact_size(vec2(TOOL_BUTTON, TOOL_BUTTON), Sense::hover());
-    let back = Rect::from_min_size(r.left_top() + vec2(14.0, 14.0), vec2(24.0, 24.0));
-    let front = Rect::from_min_size(r.left_top() + vec2(2.0, 2.0), vec2(24.0, 24.0));
-    // The fill first, so the stroke's frame (on top) takes the clicks where they overlap.
+    let (r, _) = ui.allocate_exact_size(vec2(TOOL_BUTTON + 4.0, TARGET), Sense::hover());
+    // Side by side, so neither hides the other: the fill a disc, the stroke a ring.
+    let (back, front) = r.split_left_right_at_fraction(0.5);
     let fill_resp = ui.interact(back, ui.scope_id().with("tool_fill"), Sense::click());
     let stroke_resp = ui.interact(front, ui.scope_id().with("tool_stroke"), Sense::click());
     let st = &app.s.style;
-    let hot = |r: &egui::Response| if r.hovered() { T.selection } else { T.border };
-    ui.painter().rect_filled(back, T.rc(), if st.use_fill { to_color32(st.fill) } else { T.field });
-    ui.painter().rect_stroke(back, T.rc(), Stroke::new(1.0, hot(&fill_resp)), StrokeKind::Inside);
-    ui.painter().rect_filled(front, T.rc(), T.panel);
-    ui.painter().rect_stroke(
-        front.shrink(1.0),
-        T.rc(),
-        Stroke::new(5.0, if st.use_stroke { to_color32(st.stroke) } else { T.field }),
-        StrokeKind::Inside,
-    );
-    ui.painter().rect_stroke(front, T.rc(), Stroke::new(1.0, hot(&stroke_resp)), StrokeKind::Inside);
+    let hot = |r: &egui::Response| if r.hovered() { T.icon_hot } else { T.control_edge };
+    let p = ui.painter();
+    // A thin rim keeps a colour like the island's in sight; no colour is an empty rim.
+    if st.use_fill {
+        p.circle_filled(back.center(), 8.5, to_color32(st.fill));
+    }
+    p.circle_stroke(back.center(), 9.0, Stroke::new(1.0, hot(&fill_resp)));
+    if st.use_stroke {
+        p.circle_stroke(front.center(), 6.5, Stroke::new(4.0, to_color32(st.stroke)));
+        p.circle_stroke(front.center(), 4.0, Stroke::new(1.0, hot(&stroke_resp)));
+    }
+    p.circle_stroke(front.center(), 9.0, Stroke::new(1.0, hot(&stroke_resp)));
     for (fill, resp) in [(true, fill_resp), (false, stroke_resp)] {
         let name = if fill { tr!("Fill colour") } else { tr!("Stroke colour") };
         a11y::control(ui, &resp, Role::ColorWell, name, None);
@@ -323,6 +329,8 @@ fn rgba(c: Rgba) -> [u8; 4] {
 
 // ----- edit bar & status ------------------------------------------------------------------
 
+/// The scene being edited and the symbols open in it, beside the document's name (or in a row of
+/// their own when the top bar has no room for them).
 pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal_centered(|ui| {
         // The scene being edited; the menu switches scenes and manages them.
@@ -429,145 +437,116 @@ pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
             app.playing = false;
             while app.s.editing.len() > keep && app.run("symbol.exit", serde_json::json!({})).is_some() {}
         }
-        ui.label(text(Type::Caption, "›"));
-        let layer = app.s.active_layer().map_or("—".to_string(), |l| l.name.clone());
-        ui.label(text(Type::Body, layer).color(T.text_dim));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let z = app.view.zoom;
-            let canvas = app.stage_cache.canvas;
-            // The presets arrow alone opens the menu, as in Animate: clicking the text never does.
-            // The arrow is an icon drawn over a blank button (the fonts may lack an arrow glyph).
-            let arrow = ui.menu_button("   ", |ui| {
-                if ui.selectable_label(false, tr!("Fit in window")).clicked() {
+    });
+}
+
+/// The stage's zoom, at the end of the play controls: the percentage is typed, the arrow has the
+/// presets. (In a right-to-left row.)
+pub fn zoom_control(app: &mut App, ui: &mut egui::Ui) {
+    let pill = ui.painter().add(egui::Shape::Noop);
+    let row = ui.allocate_ui_with_layout(vec2(ZOOM_W, TARGET), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        ui.visuals_mut().text_edit_bg_color = Some(Color32::TRANSPARENT);
+        let z = app.view.zoom;
+        let canvas = app.stage_cache.canvas;
+        // The presets arrow alone opens the menu, as in Animate: clicking the text never does.
+        // The arrow is an icon drawn over a blank button (the fonts may lack an arrow glyph).
+        let arrow = ui.menu_button("  ", |ui| {
+            if ui.selectable_label(false, tr!("Fit in window")).clicked() {
+                ui.close();
+                app.view.fit = true;
+            }
+            // As in Animate (#251): on, the pasteboard is hidden.
+            if ui.selectable_label(app.view.clip_to_stage, tr!("Clip content outside the stage")).clicked() {
+                ui.close();
+                app.view.clip_to_stage = !app.view.clip_to_stage;
+            }
+            ui.separator();
+            for pct in [25.0f32, 50.0, 100.0, 200.0, 400.0, 800.0] {
+                if ui.selectable_label((z * 100.0 - pct).abs() < 0.5, text(Type::Data, format!("{pct:>4.0}%"))).clicked() {
                     ui.close();
-                    app.view.fit = true;
+                    app.zoom_about(canvas, canvas.center(), pct / 100.0);
                 }
-                for pct in [25.0f32, 50.0, 100.0, 200.0, 400.0, 800.0] {
-                    if ui.selectable_label((z * 100.0 - pct).abs() < 0.5, text(Type::Data, format!("{pct:>4.0}%"))).clicked() {
-                        ui.close();
-                        app.zoom_about(canvas, canvas.center(), pct / 100.0);
-                    }
-                }
-            });
-            crate::icons::paint(
-                ui.painter(),
-                Rect::from_center_size(arrow.response.rect.center(), vec2(12.0, 12.0)),
-                Icon::ChevronDown,
-                if arrow.response.hovered() { T.icon_hot } else { T.icon },
-            );
-            arrow.response.set_name(tr!("Zoom presets"));
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("zoom_arrow"), arrow.response.rect));
-            // The percentage itself is typed here: focus to type a value, Enter or focus loss applies it.
-            let was_editing = app.zoom_text.is_some();
-            let mut value = app.zoom_text.take().unwrap_or_else(|| format!("{:>4.0}%", z * 100.0));
-            let field =
-                with_type(ui, Type::Data, |ui| ui.add(egui::TextEdit::singleline(&mut value).desired_width(56.0).char_limit(7)).named(tr!("Zoom")));
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("zoom_field"), field.rect));
-            if !was_editing && field.gained_focus() {
-                // Type digits over digits, not over the percent sign.
-                value = format!("{:.0}", z * 100.0);
             }
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if field.lost_focus() || (enter && field.has_focus()) {
-                let typed = value.trim();
-                let typed = typed.strip_suffix('%').unwrap_or(typed).trim();
-                if let Ok(pct) = typed.parse::<f32>()
-                    && pct.is_finite()
-                {
-                    app.zoom_about(canvas, canvas.center(), pct.clamp(5.0, 6400.0) / 100.0);
-                }
-                app.zoom_text = None;
-                if enter {
-                    ui.memory_mut(|m| m.surrender_focus(field.id));
-                }
-            } else if field.has_focus() {
-                app.zoom_text = Some(value);
-            } else {
-                app.zoom_text = None;
-            }
-            // Beside the zoom, as in Animate (#251): a toggle, on = the pasteboard is hidden.
-            let clip = app.view.clip_to_stage;
-            if crate::timeline::icon_button(ui, tr!("Clip content outside the stage"), Some(clip), Icon::ClipStage).clicked() {
-                app.view.clip_to_stage = !clip;
-            }
-            if ui.selectable_label(app.onion.ghosts, tr!("Onion skin")).clicked() {
-                crate::onion::toggle_ghosts(app);
-            }
-            let st = app.s.doc.stage;
-            ui.label(text(Type::Data, format!("{} × {} px", st.width, st.height)).color(T.text_faint)); // i18n-exempt: stage size, numbers and a unit
         });
+        crate::icons::paint(
+            ui.painter(),
+            Rect::from_center_size(arrow.response.rect.center(), vec2(12.0, 12.0)),
+            Icon::ChevronDown,
+            if arrow.response.hovered() { T.icon_hot } else { T.icon },
+        );
+        arrow.response.set_name(tr!("Zoom presets"));
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("zoom_arrow"), arrow.response.rect));
+        // The percentage itself is typed here: focus to type a value, Enter or focus loss applies it.
+        let was_editing = app.zoom_text.is_some();
+        let mut value = app.zoom_text.take().unwrap_or_else(|| format!("{:>4.0}%", z * 100.0));
+        let field = with_type(ui, Type::Data, |ui| {
+            ui.add(egui::TextEdit::singleline(&mut value).desired_width(ui.available_width()).char_limit(7)).named(tr!("Zoom"))
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("zoom_field"), field.rect));
+        if !was_editing && field.gained_focus() {
+            // Type digits over digits, not over the percent sign.
+            value = format!("{:.0}", z * 100.0);
+        }
+        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if field.lost_focus() || (enter && field.has_focus()) {
+            let typed = value.trim();
+            let typed = typed.strip_suffix('%').unwrap_or(typed).trim();
+            if let Ok(pct) = typed.parse::<f32>()
+                && pct.is_finite()
+            {
+                app.zoom_about(canvas, canvas.center(), pct.clamp(5.0, 6400.0) / 100.0);
+            }
+            app.zoom_text = None;
+            if enter {
+                ui.memory_mut(|m| m.surrender_focus(field.id));
+            }
+        } else if field.has_focus() {
+            app.zoom_text = Some(value);
+        } else {
+            app.zoom_text = None;
+        }
     });
+    ui.painter().set(pill, egui::Shape::rect_filled(row.response.rect, crate::theme::PILL_RADIUS, T.header));
 }
 
-pub fn status_bar(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal_centered(|ui| {
-        let now = ui.input(|i| i.time);
-        // Readouts from the right first; the message takes the rest and is cut short (whole on
-        // hover) rather than running under them. Narrow windows and large interface scales drop
-        // the render and cache diagnostics before the message.
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let wide = ui.available_width() >= 1000.0;
-            let small = |t: String| text(Type::Data, t).color(T.text_faint);
-            ui.label(small(tr!("undo {steps} · {size} MB", steps = app.s.history().undo_len(), size = format!("{:.1}", app.s.history().bytes() as f32 / (1024.0 * 1024.0)))));
-            ui.add_space(12.0);
-            // An assistant can edit this window (ADR 0104): always in view while that is so.
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(port) = crate::remote::port(app) {
-                ui.label(text(Type::Label, tr!("Remote control on (port {port})", port = port)).color(T.text_faint))
-                    .on_hover_text(tr!("An assistant can edit this document through a control port on this computer. Its edits appear here at once and undo like your own. Started with --control; close Ánima to turn it off."));
-                ui.add_space(12.0);
-            }
-            if let Some(a) = crate::autosave::status(app, now) {
-                ui.label(small(a)).on_hover_text(tr!("A recovery copy of your unsaved work. If Ánima closes unexpectedly, the next start offers it back."));
-                ui.add_space(12.0);
-            }
-            if wide {
-                if let Some((n, mb, hit)) = app.stage_cache.stats() {
-                    ui.label(small(tr!("cache {frames} fr · {size} MB · {hit}% hit", frames = n, size = format!("{mb:.0}"), hit = format!("{hit:.0}"))));
-                    ui.add_space(12.0);
-                }
-                let (ready, needed) = app.stage_cache.ready;
-                let ms = format!("{:.1}", app.stage_cache.ms);
-                let line = match renderer_tag(app) {
-                    Some(renderer) => tr!("render {ms} ms · {renderer} · tiles {ready}/{needed}", ms = ms, renderer = renderer, ready = ready, needed = needed),
-                    None => tr!("render {ms} ms · tiles {ready}/{needed}", ms = ms, ready = ready, needed = needed),
-                };
-                ui.label(small(line));
-            }
-            if let Some(p) = app.cursor_stage {
-                ui.label(small(format!("x {:.0}  y {:.0}", p.x, p.y)));
-            }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let msg = app.status.as_ref().filter(|s| s.error || now - s.at < 8.0 || s.at == 0.0);
-                let (line, colour) = match msg {
-                    Some(s) => (s.text.as_str(), if s.error { T.error } else { T.ok }),
-                    None => (crate::i18n::t(app.tool.hint()), color(Type::Label)),
-                };
-                let r = ui.add(egui::Label::new(text(Type::Label, line).color(colour)).truncate());
-                // Screen readers announce what an action did ("Deleted layer — Ctrl+Z to undo")
-                // without moving focus (a polite live region).
-                ui.ctx().accesskit_node_builder(r.id, |n| n.set_live(egui::accesskit::Live::Polite));
-            });
-        });
-    });
-}
+/// The width of the stage's zoom, its arrow included.
+const ZOOM_W: f32 = 88.0;
 
-/// Who draws the stage, when this build can draw it on the GPU (ADR 0019): "GPU", or "CPU"
-/// with what kept the GPU out.
-fn renderer_tag(app: &App) -> Option<String> {
-    use crate::gpu_stage::State;
-    if !crate::gpu_stage::AVAILABLE {
-        return None;
+/// What the app has to say, as a pill over the bottom edge: the last action's message and, while
+/// an assistant can edit the window (ADR 0104), that it can. Nothing to say, nothing drawn.
+pub fn status_toast(app: &mut App, ctx: &egui::Context) {
+    let now = ctx.input(|i| i.time);
+    let message = app.status.as_ref().filter(|s| s.error || now - s.at < 8.0 || s.at == 0.0);
+    #[cfg(not(target_arch = "wasm32"))]
+    let port = crate::remote::port(app);
+    #[cfg(target_arch = "wasm32")]
+    let port: Option<u16> = None;
+    if message.is_none() && port.is_none() {
+        return;
     }
-    Some(match (app.stage_cache.gpu.state(), &app.stage_cache.drawn_by) {
-        (State::Starting, _) => tr!("GPU starting").into(),
-        (State::Failed(_), _) => tr!("CPU (GPU unavailable)").into(),
-        (State::Stopped { retry_at: Some(_), .. }, _) => tr!("CPU (GPU stopped; trying again soon)").into(),
-        (State::Stopped { retry_at: None, .. }, _) => tr!("CPU (GPU stopped)").into(),
-        (State::Running { .. }, Some((true, _))) => "GPU".into(), // i18n-exempt: renderer name
-        (State::Running { .. }, Some((false, Some(why)))) => tr!("CPU for {reason}", reason = crate::i18n::t_dyn(why)),
-        _ => "CPU".into(), // i18n-exempt: renderer name
-    })
+    let message = message.map(|s| (s.text.clone(), if s.error { T.error } else { T.ok }));
+    if message.is_some() {
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+    }
+    egui::Area::new(egui::Id::unique("status_toast")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -12.0)).show(ctx, |ui| {
+        egui::Frame::NONE.fill(T.panel_alt).corner_radius(16.0).inner_margin(egui::Margin::symmetric(14, 6)).show(ui, |ui| {
+            ui.set_max_width(640.0);
+            ui.horizontal(|ui| {
+                if let Some((line, colour)) = message {
+                    let r = ui.add(egui::Label::new(text(Type::Label, line).color(colour)).truncate());
+                    // Screen readers announce what an action did ("Deleted layer — Ctrl+Z to
+                    // undo") without moving focus (a polite live region).
+                    ui.ctx().accesskit_node_builder(r.id, |n| n.set_live(egui::accesskit::Live::Polite));
+                }
+                if let Some(port) = port {
+                    ui.label(text(Type::Label, tr!("Remote control on (port {port})", port = port)).color(T.text_faint))
+                        .on_hover_text(tr!("An assistant can edit this document through a control port on this computer. Its edits appear here at once and undo like your own. Started with --control; close Ánima to turn it off."));
+                }
+            });
+        });
+    });
 }
 
 // ----- right dock ---------------------------------------------------------------------------
@@ -853,6 +832,8 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
 
     // ---- while typing on the stage: the selected characters' style (ADR 0085) ----
     app.text_props_rect = None;
+    inspector_header(app, ui, sel.first().map(|e| e.as_ref()), sel.len());
+    let object = !app.props_frame;
     if let Some(title) = app.text_edit.as_ref().map(crate::rich_edit::title) {
         section(ui, "prop_text_selection", Section::Rule, &title, None, |ui| crate::rich_edit::selection_rows(app, ui));
     }
@@ -880,32 +861,13 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
         let title = tr!("{tool} tool", tool = crate::i18n::t(app.tool.label()));
         section(ui, "prop_tool", Section::Rule, &title, None, |ui| tool_props(app, ui));
     }
-    // ---- Snap to Objects for the tools that drag points and selections (ADR 0042) ----
-    if matches!(app.tool, Tool::Select | Tool::Subselect | Tool::Transform) {
-        let title = tr!("{tool} tool", tool = crate::i18n::t(app.tool.label()));
-        section(ui, "prop_tool", Section::Rule, &title, None, |ui| {
-            let mut on = app.s.style.snap_objects;
-            row_prose(ui, tr!("Snapping"), |ui| {
-                crate::theme::checkbox(ui, &mut on, tr!("Snap to objects")).on_hover_text(tr!(
-                    "Dragged points and selections snap to points, lines and fill edges within 10 pixels (the magnet under the tools)"
-                ));
-            });
-            if on != app.s.style.snap_objects {
-                app.run("draw.snap_to_objects", json!({"on": on}));
-            }
-            // What several selected objects turn and scale about (ADR 0109, #296).
-            if app.tool == Tool::Transform {
-                transform_origin_row(app, ui);
-            }
-        });
-    }
     // ---- the camera, with the Camera tool or its layer active (ADR 0027) ----
     let camera_layer = app.s.timeline().camera_layer().map(|l| l.id);
-    if camera_layer.is_some() && (app.tool == Tool::Camera || camera_layer == Some(app.s.layer)) {
+    if object && camera_layer.is_some() && (app.tool == Tool::Camera || camera_layer == Some(app.s.layer)) {
         section(ui, "prop_camera", Section::Rule, tr!("Camera"), None, |ui| camera_props(app, ui));
     }
     // ---- the bone picked on the stage (ADR 0043) ----
-    if let Some(id) = app.bone_sel {
+    if object && let Some(id) = app.bone_sel {
         let name = app.s.timeline().layers.iter().find_map(|l| l.armature.as_ref().and_then(|a| a.bone(id)).map(|b| b.name.clone()));
         if let Some(name) = name {
             let title = if name.is_empty() { tr!("Bone").to_string() } else { tr!("Bone: {name}", name = name) };
@@ -917,31 +879,83 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
         [e] if matches!(&e.kind, ElementKind::Shape(sh) if sh.live_warp().is_some()) => Some(e.id),
         _ => None,
     });
-    if app.tool == Tool::Warp || warp_target.is_some() {
+    if object && (app.tool == Tool::Warp || warp_target.is_some()) {
         section(ui, "prop_warp", Section::Rule, tr!("Asset Warp"), None, |ui| warp_props(app, ui, warp_target));
     }
-    if let Some(e) = sel.first() {
-        // One count per template: the layers' phrase is its own plural, with its preposition, so
-        // its grammar travels with it, and the outer sentence places it.
-        let title = match (sel.len(), app.s.selected_layers().len()) {
-            (1, _) => element_title(&app.s.doc, e),
-            (n, 0 | 1) => trn!("{n} element", "{n} elements", n),
-            (n, l) => trn!("{n} element {on_layers}", "{n} elements {on_layers}", n, on_layers = trn!("on {n} layer", "on {n} layers", l)),
-        };
-        section(ui, "prop_selection", Section::Rule, &title, None, |ui| selection_props(app, ui, e, &sel));
+    // What several selected objects turn and scale about (ADR 0109, #296).
+    if object && app.tool == Tool::Transform {
+        transform_origin_row(app, ui);
+    }
+    if !object {
+        // The frame has its own pill.
+    } else if let Some(e) = sel.first() {
+        // The panel's head already names the selection: its rows follow, with no title of their own.
+        selection_props(app, ui, e, &sel);
     } else if let Some((id, name)) = app.s.editing_symbol().and_then(|id| app.s.doc.symbol(id).map(|x| (id, x.name.clone()))) {
         // Inside a symbol, nothing selected: the symbol's own settings (ADR 0055).
         section(ui, "prop_symbol", Section::Rule, &tr!("Symbol: {name}", name = name), None, |ui| scale_grid_props(app, ui, id, "open"));
     } else {
-        section(ui, "prop_document", Section::Rule, tr!("Document"), None, |ui| document_props(app, ui));
+        document_props(app, ui);
     }
     // ---- frame ----
     let frame = app.s.frame;
-    if let Some(layer) = app.s.active_layer().cloned() {
+    if !object && let Some(layer) = app.s.active_layer().cloned() {
         // Mixed title: prose label, data value.
         let detail = format!("{} · {}", frame + 1, layer.name);
         section(ui, "prop_frame", Section::Rule, tr!("Frame"), Some(&detail), |ui| frame_props(app, ui, &layer, frame));
     }
+}
+
+/// The inspector's head: what is selected by name, where it is, and the Object / Frame pills.
+fn inspector_header(app: &mut App, ui: &mut egui::Ui, e: Option<&anima_engine::doc::Element>, count: usize) {
+    let e = e.filter(|_| count == 1);
+    let symbol = e.and_then(|e| match &e.kind {
+        ElementKind::Symbol { symbol, .. } => app.s.doc.symbol(*symbol).map(|s| s.name.clone()),
+        _ => None,
+    });
+    let (name, kind) = match (symbol, e) {
+        (Some(name), _) => (name, Some(tr!("Symbol").to_string())),
+        (None, Some(e)) => (element_title(&app.s.doc, e), None),
+        (None, None) if count > 1 => (trn!("{n} element", "{n} elements", count), None),
+        (None, None) => (tr!("Document").to_string(), None),
+    };
+    let at = format!("{} {}", tr!("Frame"), app.s.frame + 1);
+    let detail = match kind {
+        Some(k) => format!("{k} · {at}"),
+        None => match app.s.selected_layers().len() {
+            layers if count > 1 && layers > 1 => format!("{at} · {}", trn!("on {n} layer", "on {n} layers", layers)),
+            _ => at,
+        },
+    };
+    ui.add(egui::Label::new(text(Type::Title, name)).truncate());
+    ui.add(egui::Label::new(text(Type::Label, detail).color(T.text_faint)).truncate());
+    ui.add_space(6.0);
+    // Wraps in a narrow dock or with long names.
+    ui.horizontal_wrapped(|ui| {
+        for (frame, label) in [(false, tr!("Object")), (true, tr!("Frame"))] {
+            if crate::theme::pill(ui, label, app.props_frame == frame).clicked() {
+                app.props_frame = frame;
+            }
+        }
+    });
+    ui.add_space(8.0);
+}
+
+/// A wide capsule slider under a value row; the value while it is being dragged.
+fn capsule(ui: &mut egui::Ui, value: f64, (min, max): (f64, f64), label: &str) -> Option<f64> {
+    let width = ui.available_width().max(40.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 20.0), egui::Sense::click_and_drag());
+    let at = |v: f64| ((v - min) / (max - min)).clamp(0.0, 1.0) as f32;
+    let knob = rect.height() / 2.0;
+    let x = rect.min.x + knob + at(value) * (rect.width() - 2.0 * knob);
+    let p = ui.painter();
+    p.rect_filled(rect, knob, T.field);
+    p.rect_filled(egui::Rect::from_min_max(rect.min, egui::pos2(x + knob, rect.max.y)), knob, T.accent);
+    p.circle_filled(egui::pos2(x, rect.center().y), knob - 3.0, egui::Color32::WHITE);
+    resp.widget_info(|| egui::WidgetInfo::slider(true, value, label));
+    let pointer = resp.interact_pointer_pos().filter(|_| resp.clicked() || resp.dragged())?;
+    let f = f64::from(((pointer.x - rect.min.x - knob) / (rect.width() - 2.0 * knob).max(1.0)).clamp(0.0, 1.0));
+    Some((min + f * (max - min)).round())
 }
 
 /// The Blending row of a movie clip or button instance.
@@ -1261,6 +1275,8 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
         }
         row(ui, tr!("Scale"), |ui| {
             let (sx0, sy0) = (sx, sy);
+            // Close together, so the row still fits beside its label in the dock.
+            ui.spacing_mut().item_spacing.x = 4.0;
             // Negative is a mirror (Flip). Only edits are clamped: a scale merely shown is never
             // rewritten (#116). The engine refuses a scale too near zero.
             // Whole percentages without a decimal ("100 %"), so both fields, the lock and the
@@ -1292,8 +1308,6 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             // The Scale lock (#304): view state, off by default. On, editing one axis scales
             // the other so the selection keeps its width:height proportion.
             let locked = app.scale_lock;
-            // Narrow and close to the fields, so the row still fits beside its label in the dock.
-            ui.spacing_mut().item_spacing.x = 4.0;
             let lock = crate::timeline::icon_button_wide(ui, tr!("Lock scale"), Some(locked), if locked { Icon::Lock } else { Icon::Unlock }, 20.0);
             if lock.clicked() {
                 app.scale_lock = !locked;
@@ -1313,12 +1327,24 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                     .named(tr!("mixed"));
             }
         });
+        // One object scales evenly from its slider; the two fields keep the rest.
+        if !many
+            && sx > 0.0
+            && sy > 0.0
+            && let Some(v) = capsule(ui, f64::from(sx), (0.0, 200.0), tr!("Scale"))
+        {
+            let (nx, ny) = linked_scale((sx, sy), (v.max(1.0) as f32, sy), true);
+            live(app, tr_noop!("Scale"), "element.set_transform", json!({"sx": nx / 100.0, "sy": ny / 100.0}));
+        }
         row(ui, tr!("Rotation"), |ui| {
             if ui.add(egui::DragValue::new(&mut rot).suffix("°").speed(0.5).range(-360.0..=360.0).max_decimals(1)).named(tr!("Rotation")).changed() {
                 live(app, tr_noop!("Rotate"), "element.set_transform", json!({"rotation": rot}));
             }
             mixed(ui, m.rotation);
         });
+        if !many && let Some(v) = capsule(ui, f64::from(rot), (-180.0, 180.0), tr!("Rotation")) {
+            live(app, tr_noop!("Rotate"), "element.set_transform", json!({"rotation": v}));
+        }
         // The transformation point (ADR 0111): one symbol instance keeps its own, and the
         // fields above (and Free Transform, and tweens) then turn and scale it about it.
         if !many
@@ -3486,7 +3512,8 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                                 Some(crate::ease_editor::Picked::Edit) => crate::ease_editor::open_here(app),
                                 None => {}
                             }
-                            if ui.button("✎").on_hover_text(tr!("Edit Ease…")).named(tr!("Edit Ease…")).clicked() {
+                            let (r, _) = ui.allocate_exact_size(vec2(crate::theme::TARGET, crate::theme::TARGET), Sense::hover());
+                            if crate::dock_ui::icon_button(ui, r, egui::Id::unique("edit_ease"), Icon::Pencil, tr!("Edit Ease…"), None).clicked() {
                                 crate::ease_editor::open_here(app);
                             }
                         });

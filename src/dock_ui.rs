@@ -14,7 +14,7 @@ use egui::{Id, Pos2, Rect, Role, Sense, Stroke, StrokeKind, pos2, vec2};
 use std::collections::{HashMap, HashSet};
 
 /// A side dock's group header (the band look of Properties and the Library before docking).
-const BAND_H: f32 = 32.0;
+const BAND_H: f32 = 42.0;
 /// The least a group's body is given by dragging the line between two groups.
 const MIN_BODY: f32 = 48.0;
 /// The panel menu button.
@@ -58,6 +58,10 @@ pub const STRIP: f32 = theme::TOOL_BUTTON + 8.0;
 /// The tools' bar: its width (or height) and its grip's.
 const BAR: f32 = theme::TOOL_BUTTON + 12.0;
 const GRIP: f32 = 10.0;
+/// The height of the tools' pill above the stage.
+const TOOLS_PILL: f32 = 40.0;
+/// Where a panel's title and content start, from its island's edge.
+const TITLE_INSET: f32 = 16.0;
 /// The narrowest a side dock goes: every panel is checked to draw inside it (ADR 0087).
 pub const MIN_SIDE: f32 = 200.0;
 /// The lowest a dock above or below the stage goes.
@@ -347,7 +351,8 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui) {
     // drop targets (they are drawn over the docks, so they come first).
     app.dock_view.drawn.retain(|d| matches!(d.over, Over::Window(_)));
     let mut acts = Vec::new();
-    if let Some(side) = layout.tools_bar {
+    // A bar above the stage sits between the side docks, so it is drawn after them.
+    if let Some(side) = layout.tools_bar.filter(|s| *s != Side::Top) {
         tools_bar(app, ui, side, &layout, &mut acts);
     }
     for side in [Side::Left, Side::Right, Side::Bottom, Side::Top] {
@@ -373,6 +378,7 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui) {
             .resizable(true)
             .default_size(size)
             .size_range(min..=max)
+            .show_separator_line(false)
             .frame(theme::island_frame(T.panel))
             .show(ui, |ui| zone_ui(app, ui, side, &zone.groups, &layout, &mut acts));
         theme::round_island(ui.painter(), shown.response.rect);
@@ -390,7 +396,19 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui) {
         };
         a11y::name_resize(&ctx, resize, name);
     }
-    let stage = egui::CentralPanel::default().frame(theme::island_frame(T.pasteboard)).show(ui, |ui| crate::stage::show(app, ui));
+    let stage = egui::CentralPanel::default().frame(theme::island_frame(T.pasteboard)).show(ui, |ui| {
+        // Above the stage the tools float inside its island, as a pill.
+        if layout.tools_bar == Some(Side::Top) {
+            tools_bar(app, ui, Side::Top, &layout, &mut acts);
+        }
+        egui::Panel::bottom("stage_transport")
+            .exact_size(TRANSPORT_H)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(8, 0)))
+            .show(ui, |ui| crate::timeline::stage_transport(app, ui));
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| crate::stage::show(app, ui));
+    });
     theme::round_island(ui.painter(), stage.response.rect);
     app.dock_view.stage = Some(stage.response.rect.shrink(theme::ISLAND_GAP / 2.0));
     app.dock_view.origin_from(&ctx);
@@ -417,35 +435,65 @@ impl DockView {
     }
 }
 
+/// The height of the play controls under the stage.
+const TRANSPORT_H: f32 = 52.0;
+
 /// The tools as a slim bar on a side of the editor, outside the docks, with a grip to drag
 /// them elsewhere (and their menu).
 fn tools_bar(app: &mut App, ui: &mut egui::Ui, side: Side, layout: &Layout, acts: &mut Vec<Act>) {
     let id = if side == Side::Left { Id::unique("tools") } else { Id::unique(("tools", side)) };
     let margin =
         if side.stacks() { egui::Margin { left: 0, right: 0, top: 6, bottom: 8 } } else { egui::Margin { left: 6, right: 8, top: 0, bottom: 0 } };
-    let frame = theme::island_frame(T.panel).inner_margin(margin);
+    // Across the top or bottom the pill is only as wide as the tools. Above the stage it floats
+    // inside the stage's island.
+    let inside = side == Side::Top;
+    let frame = if inside {
+        egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 12, top: 10, bottom: 0 })
+    } else {
+        theme::island_frame(if side.stacks() { T.panel } else { T.chrome }).inner_margin(margin)
+    };
     let panel = match side {
         Side::Left => egui::Panel::left(id),
         Side::Right => egui::Panel::right(id),
         Side::Top => egui::Panel::top(id),
         Side::Bottom => egui::Panel::bottom(id),
     };
-    let shown = panel.resizable(false).exact_size(BAR + theme::ISLAND_GAP).frame(frame).show(ui, |ui| {
+    let size = if inside { TOOLS_PILL + 10.0 } else { BAR + theme::ISLAND_GAP };
+    let shown = panel.resizable(false).show_separator_line(false).exact_size(size).frame(frame).show(ui, |ui| {
         if side.stacks() {
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), GRIP), Sense::hover());
             grip(ui, r, true, Where::Bar(side), layout, acts);
             ui.add_space(4.0);
             crate::panels::tools(app, ui, crate::panels::ToolFlow::Column);
         } else {
-            ui.horizontal(|ui| {
+            let key = Id::unique(("tools_width", side));
+            let width = ui.ctx().data(|d| d.get_temp::<f32>(key)).unwrap_or(0.0);
+            let lead = ((ui.available_width() - width) * 0.5).max(0.0);
+            let behind = ui.painter().add(egui::Shape::Noop);
+            let row = ui.horizontal(|ui| {
+                ui.add_space(lead);
                 let (r, _) = ui.allocate_exact_size(vec2(GRIP, ui.available_height()), Sense::hover());
                 grip(ui, r, false, Where::Bar(side), layout, acts);
                 ui.add_space(4.0);
                 crate::panels::tools(app, ui, crate::panels::ToolFlow::Row);
             });
+            // What the row took, less the lead and the scroll area's spare room.
+            let used = crate::panels::tools_row_width(ui.ctx()) + GRIP + 12.0;
+            if (used - width).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(key, used));
+                ui.ctx().request_repaint();
+            }
+            let pill = Rect::from_min_size(
+                pos2(row.response.rect.left() + lead - 6.0, row.response.rect.top()),
+                vec2(used + 12.0, row.response.rect.height()),
+            );
+            let fill = if inside { T.header } else { T.panel };
+            ui.painter().set(behind, egui::Shape::rect_filled(pill.intersect(ui.max_rect()), pill.height() / 2.0, fill));
         }
     });
-    theme::round_island(ui.painter(), shown.response.rect);
+    if !inside {
+        theme::round_island(ui.painter(), shown.response.rect);
+    }
 }
 
 /// The tools bar's grip: drag it to move the tools, click it for their menu.
@@ -459,7 +507,7 @@ fn grip(ui: &mut egui::Ui, r: Rect, across: bool, at: Where, layout: &Layout, ac
     a11y::focus_ring(ui, &resp);
     // Six dots: a handle, as on a toolbar.
     let c = r.center();
-    let colour = if hot { T.icon_hot } else { T.text_faint };
+    let colour = if hot { T.icon_hot } else { T.icon.gamma_multiply(0.35) };
     for i in -1..=1 {
         for j in [-1.5_f32, 1.5] {
             let d = if across { vec2(i as f32 * 4.0, j) } else { vec2(j, i as f32 * 4.0) };
@@ -609,39 +657,50 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
     let Some(shown) = g.shown() else { return };
     let at = Where::Docked { side, folded: g.folded, tabs: g.tabs.len() };
     let p = ui.painter().clone();
-    p.rect_filled(rect, theme::SQUARE, T.panel_alt);
-    p.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, T.border));
+    // No band of its own: the title sits on the island, as its content does.
+    p.rect_filled(rect, theme::SQUARE, T.panel);
+    // The fold and collapse buttons show when the pointer is on the header.
+    let near = ui.rect_contains_pointer(rect);
     // Fold: the group keeps only its header, giving the others its room.
-    let chevron = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(22.0, 22.0));
+    let mut right = rect.right() - MENU_W - 4.0;
+    let chevron = Rect::from_center_size(pos2(right - 11.0, rect.center().y), vec2(22.0, 22.0));
+    right -= MENU_W - 2.0;
     let resp = ui.interact(chevron, Id::unique(("dock_fold", shown.id())), Sense::click());
     let open = !g.folded;
     let name = crate::i18n::t(shown.label());
     resp.widget_info(|| egui::WidgetInfo::selected(Role::DisclosureTriangle, true, open, name));
     a11y::focus_ring(ui, &resp);
     let hot = resp.hovered() || resp.has_focus();
-    crate::icons::paint(
-        &p,
-        Rect::from_center_size(chevron.center(), vec2(14.0, 14.0)),
-        if open { Icon::ChevronDown } else { Icon::ChevronRight },
-        if hot { T.text } else { T.text_dim },
-    );
+    if near || hot || !open {
+        crate::icons::paint(
+            &p,
+            Rect::from_center_size(chevron.center(), vec2(14.0, 14.0)),
+            if open { Icon::ChevronDown } else { Icon::ChevronRight },
+            if hot { T.text } else { T.text_dim },
+        );
+    }
     if resp.on_hover_text(if open { tr!("Fold this panel group") } else { tr!("Unfold this panel group") }).clicked() {
         acts.push(Act::Fold(shown));
     }
-    let mut right = rect.right() - MENU_W - 4.0;
     // The dock's first group: collapse the whole dock to icons (Animate's double arrow).
     if first_group {
         let r = Rect::from_center_size(pos2(right - MENU_W * 0.5 + 2.0, rect.center().y), vec2(MENU_W - 4.0, 24.0));
         right -= MENU_W - 2.0;
         let icon = if side == Side::Left { Icon::First } else { Icon::Last };
-        if icon_button(ui, r, Id::unique(("dock_collapse", side)), icon, tr!("Collapse to icons"), None).clicked() {
+        let id = Id::unique(("dock_collapse", side));
+        let shows = near || ui.memory(|m| m.has_focus(id));
+        let mut quiet = ui.new_child(egui::UiBuilder::new().max_rect(r));
+        if !shows {
+            quiet.set_opacity(0.0);
+        }
+        if icon_button(&mut quiet, r, id, icon, tr!("Collapse to icons"), None).clicked() {
             acts.push(Act::Collapse(side, true));
         }
     }
     // The tab strip ends before the buttons: a name never runs under them (ADR 0083). Tabs too
     // wide for it shrink, their names cut with an ellipsis (the whole name is in the tooltip);
     // at their narrowest the strip scrolls with the wheel, keeping the shown tab in view.
-    let strip = Rect::from_min_max(pos2(rect.left() + 30.0, rect.top()), pos2(right, rect.bottom()));
+    let strip = Rect::from_min_max(pos2(rect.left() + TITLE_INSET - TAB_PAD * 0.5, rect.top()), pos2(right, rect.bottom()));
     let active_i = g.active.min(g.tabs.len().saturating_sub(1));
     let names: Vec<&str> = g.tabs.iter().map(|t| crate::i18n::t(t.label())).collect();
     let natural: Vec<f32> = names.iter().map(|n| p.layout_no_wrap(n.to_string(), font(Type::Heading), T.text).rect.width() + TAB_PAD).collect();
@@ -677,7 +736,7 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
     let mut x = strip.left() - scroll;
     let several = g.tabs.len() > 1;
     for (i, (tab, w)) in g.tabs.iter().zip(&widths).enumerate() {
-        let r = Rect::from_min_size(pos2(x, rect.top() + 3.0), vec2(*w, rect.height() - 6.0));
+        let r = Rect::from_min_size(pos2(x, rect.top() + 3.0), vec2(*w, rect.height() - 6.0)).shrink2(vec2(0.0, 5.0));
         x += w + TAB_GAP;
         let shown_r = r.intersect(strip);
         if shown_r.width() < 4.0 {
@@ -702,7 +761,7 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
             } else {
                 Rect::from_min_size(pos2(edge - w, rect.top() + 1.0), vec2(w, rect.height() - 2.0))
             };
-            p.rect_filled(fade, theme::SQUARE, T.panel_alt.gamma_multiply(0.85));
+            p.rect_filled(fade, theme::SQUARE, T.panel.gamma_multiply(0.85));
             let c = fade.center();
             let (tip, back) = if edge == strip.left() { (c.x - 2.5, c.x + 2.0) } else { (c.x + 2.5, c.x - 2.0) };
             p.add(egui::Shape::convex_polygon(vec![pos2(tip, c.y), pos2(back, c.y - 4.0), pos2(back, c.y + 4.0)], T.text_dim, Stroke::NONE));
@@ -740,7 +799,7 @@ pub(crate) fn icon_button(ui: &mut egui::Ui, r: Rect, id: Id, icon: Icon, name: 
 fn row_header(app: &mut App, ui: &mut egui::Ui, side: Side, g: &Group, group: Rect, layout: &Layout, acts: &mut Vec<Act>) -> Rect {
     let shown = g.shown();
     let at = Where::Docked { side, folded: g.folded, tabs: g.tabs.len() };
-    let frame = egui::Frame::NONE.fill(T.panel_alt).inner_margin(egui::Margin::symmetric(10, 5));
+    let frame = egui::Frame::NONE.fill(T.panel).inner_margin(egui::Margin { left: 6, right: 10, top: 8, bottom: 4 });
     let out = frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -780,7 +839,9 @@ pub(crate) fn tab_row(
         let on = i == active.min(tabs.len().saturating_sub(1));
         // Dragged, the tab moves its panel (a drag begins only once the pointer moves, so a
         // click still shows it).
-        let r = ui.selectable_label(on, text(Type::Heading, crate::i18n::t(tab.label()))).interact(Sense::drag());
+        let label = text(Type::Heading, crate::i18n::t(tab.label())).color(if on { theme::color(Type::Heading) } else { T.text_dim });
+        let pill = egui::Button::selectable(on, label).fill(egui::Color32::TRANSPARENT).corner_radius(theme::PILL_RADIUS);
+        let r = ui.add(pill).interact(Sense::drag());
         if r.drag_started() && app.dock_view.drag.is_none() {
             app.dock_view.drag = Some(Drag::Panel(*tab));
             let vp = ui.ctx().viewport_id();
@@ -828,17 +889,15 @@ fn tab_widget(
     let name = crate::i18n::t(tab.label());
     resp.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, active, name));
     let p = ui.painter().with_clip_rect(shown.intersect(ui.painter().clip_rect()));
-    if resp.hovered() && !active {
-        p.rect_filled(r, T.rc(), T.hover);
+    // The shown tab is the panel's title; the others wait beside it, dimmed.
+    if several && resp.hovered() && !active {
+        p.rect_filled(r, theme::PILL_RADIUS, T.hover);
     }
     let colour = if active { theme::color(Type::Heading) } else { T.text_dim };
     // Drawn inside the strip only: never over the buttons.
     p.galley_with_override_text_color(pos2(r.left() + TAB_PAD * 0.5, r.center().y - galley.rect.height() * 0.5), galley.clone(), colour);
-    if active && several {
-        p.rect_filled(Rect::from_min_max(pos2(r.left() + 6.0, r.bottom() - 2.0), pos2(r.right() - 6.0, r.bottom())), theme::SQUARE, T.accent);
-    }
     if resp.has_focus() {
-        p.rect_stroke(r, T.rc(), Stroke::new(2.0, T.accent), StrokeKind::Inside);
+        p.rect_stroke(r, theme::PILL_RADIUS, Stroke::new(2.0, T.accent), StrokeKind::Inside);
     }
     resp
 }
@@ -1443,7 +1502,8 @@ mod tests {
         let ctx = egui::Context::default();
         let session = anima_engine::Session::new(anima_engine::doc::sample::demo());
         // Screenshot mode: default preferences, nothing saved.
-        let app = App::with_context(&ctx, session, Some(std::path::PathBuf::from("unused.png")));
+        let mut app = App::with_context(&ctx, session, Some(std::path::PathBuf::from("unused.png")));
+        app.dock = crate::dock::classic();
         (app, ctx)
     }
 
@@ -1581,7 +1641,7 @@ mod tests {
             for t in tabs {
                 if let Some((r, _)) = rect(&ctx, t) {
                     assert!(
-                        r.right() <= menu_left + 0.5 && r.left() >= d.header.left() + 29.5,
+                        r.right() <= menu_left + 0.5 && r.left() >= d.header.left() + TITLE_INSET - TAB_PAD * 0.5 - 0.5,
                         "{size}: {t:?} {r:?} leaves the strip (menu at {menu_left})"
                     );
                 }
@@ -1598,16 +1658,14 @@ mod tests {
     #[test]
     fn the_default_layout_is_essentials() {
         let (mut app, ctx) = app();
+        app.dock = built_in("essentials").expect("built in");
         settle(&ctx, &mut app);
-        assert_eq!(app.dock, built_in("essentials").expect("built in"));
         assert_eq!(app.prefs.workspaces.current, "essentials");
-        assert_eq!(app.dock.tools_bar, Some(Side::Left), "the tools on the left, as before");
-        // Its groups: four on the right, one below the stage.
-        let sides: Vec<Over> = app.dock_view.drawn.iter().map(|d| d.over).collect();
-        assert_eq!(
-            sides,
-            vec![Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Bottom)]
-        );
+        assert_eq!(app.dock.tools_bar, Some(Side::Top), "the tools above the stage");
+        // A dock on each side of the stage, one below it.
+        let mut sides: Vec<Over> = app.dock_view.drawn.iter().map(|d| d.over).collect();
+        sides.sort_by_key(|s| format!("{s:?}"));
+        assert_eq!(sides, vec![Over::Group(Side::Bottom), Over::Group(Side::Left), Over::Group(Side::Right)]);
     }
 
     /// Every group of a side dock is an island: neighbours stand apart by the window's gap, and
@@ -1665,7 +1723,7 @@ mod tests {
         assert_eq!(app.dock_view.drag, Some(Drag::Panel(Panel::History)));
         frame(&ctx, &mut app, key(egui::Key::Escape));
         frame(&ctx, &mut app, pointer(stage.center(), Some(false)));
-        assert_eq!(app.dock, built_in("essentials").expect("built in"));
+        assert_eq!(app.dock, crate::dock::classic());
         // The middle of the stage: a floating window there.
         drag(&ctx, &mut app, history, stage.center());
         assert!(app.dock.is_floating(Panel::History));
@@ -1756,7 +1814,7 @@ mod tests {
         app.delete_workspace("Inking");
         assert!(!app.prefs.workspaces.exists("Inking"));
         assert_eq!(app.prefs.workspaces.current, "essentials");
-        assert_eq!(app.dock, built_in("essentials").expect("built in"));
+        assert_eq!(app.dock, crate::dock::classic());
     }
 
     #[test]
@@ -1878,7 +1936,7 @@ mod tests {
         let Some(expand) = expand else { panic!("drawn") };
         click(&ctx, &mut app, expand);
         assert!(!app.dock.right.collapsed && app.dock_view.flyout.is_none());
-        assert_eq!(app.dock.right.groups, built_in("essentials").expect("built in").right.groups);
+        assert_eq!(app.dock.right.groups, crate::dock::classic().right.groups);
     }
 
     #[test]

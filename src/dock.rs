@@ -724,8 +724,8 @@ fn default_home(p: Panel) -> Home {
 // ----- workspaces ---------------------------------------------------------------------------------
 
 /// The built-in workspaces: `(key, name)`. The name is English, translated where shown.
-pub const BUILT_IN: [(&str, &str); 3] =
-    [("essentials", tr_noop!("Essentials")), ("animator", tr_noop!("Animator")), ("designer", tr_noop!("Designer"))];
+pub const BUILT_IN: [(&str, &str); 4] =
+    [("essentials", tr_noop!("Essentials")), ("animator", tr_noop!("Animator")), ("designer", tr_noop!("Designer")), ("sound", tr_noop!("Sound"))];
 
 /// Most workspaces of your own kept, and the longest name one has.
 pub const MAX_SAVED: usize = 50;
@@ -735,19 +735,12 @@ pub const MAX_NAME: usize = 64;
 pub fn built_in(key: &str) -> Option<Layout> {
     let zone = |groups: Vec<Group>, size: Option<f32>| Zone { groups, size, collapsed: false };
     let mut l = match key {
-        // Today's layout: Properties, Align, Library with the Movie Explorer, History on the
-        // right; the timeline and the Motion Editor below the stage.
+        // The Animate screen: the Library at the left, the stage with the tools above it, the
+        // Properties at the right and the timeline across the bottom.
         "essentials" => Layout {
-            right: zone(
-                vec![
-                    Group::of(&[Panel::Properties], 6.4),
-                    Group::of(&[Panel::Align], 1.3),
-                    Group::of(&[Panel::Library, Panel::MovieExplorer], 3.2),
-                    Group::of(&[Panel::History], 1.4),
-                ],
-                None,
-            ),
-            bottom: zone(vec![Group::of(&[Panel::Timeline, Panel::MotionEditor], 1.0)], None),
+            left: zone(vec![Group::of(&[Panel::Library, Panel::MovieExplorer], 1.0)], Some(250.0)),
+            right: zone(vec![Group::of(&[Panel::Properties], 1.0)], Some(280.0)),
+            bottom: zone(vec![Group::of(&[Panel::Timeline, Panel::MotionEditor], 1.0)], Some(236.0)),
             ..Layout::default()
         },
         // Animation first: a tall timeline with the Output and History beside it, a slim right
@@ -776,9 +769,17 @@ pub fn built_in(key: &str) -> Option<Layout> {
             bottom: zone(vec![Group::of(&[Panel::Timeline, Panel::MotionEditor], 1.0)], Some(200.0)),
             ..Layout::default()
         },
+        // The Sound screen: the Library's sounds beside the stage and a tall timeline.
+        "sound" => Layout {
+            left: zone(vec![Group::of(&[Panel::Library, Panel::MovieExplorer], 1.0)], Some(300.0)),
+            right: zone(vec![Group::of(&[Panel::Properties], 1.0)], Some(280.0)),
+            bottom: zone(vec![Group::of(&[Panel::Timeline, Panel::MotionEditor], 1.0)], Some(360.0)),
+            ..Layout::default()
+        },
         _ => return None,
     };
-    l.tools_bar = Some(Side::Left);
+    // Drawing keeps the classic column of tools; the other screens have them above the stage.
+    l.tools_bar = Some(if key == "designer" || key == "animator" { Side::Left } else { Side::Top });
     for p in Panel::ALL {
         if !l.is_open(p) {
             l.homes.insert(p, default_home(p));
@@ -990,26 +991,47 @@ pub fn lenient_workspaces<'de, D: Deserializer<'de>>(d: D) -> Result<Workspaces,
     Ok(w)
 }
 
+/// A dock with most panels in groups and the tools on the left: what the docking tests drag around.
+#[cfg(test)]
+pub(crate) fn classic() -> Layout {
+    let zone = |groups: Vec<Group>| Zone { groups, size: None, collapsed: false };
+    let mut l = Layout {
+        right: zone(vec![
+            Group::of(&[Panel::Properties], 6.4),
+            Group::of(&[Panel::Align], 1.3),
+            Group::of(&[Panel::Library, Panel::MovieExplorer], 3.2),
+            Group::of(&[Panel::History], 1.4),
+        ]),
+        bottom: zone(vec![Group::of(&[Panel::Timeline, Panel::MotionEditor], 1.0)]),
+        tools_bar: Some(Side::Left),
+        ..Layout::default()
+    };
+    for p in Panel::ALL {
+        if !l.is_open(p) {
+            l.homes.insert(p, default_home(p));
+        }
+    }
+    l
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn essentials() -> Layout {
-        built_in("essentials").expect("built in")
+        classic()
     }
 
     #[test]
-    fn essentials_is_todays_layout() {
-        let l = essentials();
+    fn essentials_is_the_animate_screen() {
+        let l = built_in("essentials").expect("built in");
         let tabs = |z: &Zone| z.groups.iter().map(|g| g.tabs.clone()).collect::<Vec<_>>();
-        assert_eq!(
-            tabs(&l.right),
-            vec![vec![Panel::Properties], vec![Panel::Align], vec![Panel::Library, Panel::MovieExplorer], vec![Panel::History]]
-        );
+        assert_eq!(tabs(&l.left), vec![vec![Panel::Library, Panel::MovieExplorer]]);
+        assert_eq!(tabs(&l.right), vec![vec![Panel::Properties]]);
         assert_eq!(tabs(&l.bottom), vec![vec![Panel::Timeline, Panel::MotionEditor]]);
-        assert!(l.left.groups.is_empty() && l.top.groups.is_empty() && l.floating.is_empty());
-        assert_eq!((l.right.size, l.bottom.size), (None, None), "sized from the window, as before");
-        for p in [Panel::Properties, Panel::Align, Panel::Library, Panel::History, Panel::Timeline] {
+        assert!(l.top.groups.is_empty() && l.floating.is_empty());
+        assert_eq!(l.tools_bar, Some(Side::Top));
+        for p in [Panel::Properties, Panel::Library, Panel::Timeline] {
             assert!(l.is_shown(p), "{p:?}");
         }
         assert!(!l.is_shown(Panel::MovieExplorer) && l.is_open(Panel::MovieExplorer));
@@ -1127,14 +1149,15 @@ mod tests {
 
     #[test]
     fn workspaces_keep_changes_until_reset() {
+        let essentials = || built_in("essentials").expect("built in");
         let mut w = Workspaces::default();
         let mut l = w.layout();
         assert_eq!(l, essentials());
-        l.close(Panel::History);
+        l.close(Panel::Library);
         w.keep(&l);
         let animator = w.switch("animator").expect("built in");
         assert_eq!(animator, built_in("animator").expect("built in"));
-        assert!(!w.switch("essentials").expect("built in").is_open(Panel::History), "kept");
+        assert!(!w.switch("essentials").expect("built in").is_open(Panel::Library), "kept");
         assert_eq!(w.reset(), essentials(), "Reset brings Essentials back");
         // Yours: saved, changed, reset to as saved.
         let mine = w.layout();
@@ -1146,6 +1169,6 @@ mod tests {
         assert_eq!(w.reset(), mine);
         assert!(w.save_as("essentials", &mine).is_err() && w.save_as("Animator", &mine).is_err() && w.save_as(" ", &mine).is_err());
         assert!(w.switch("nope").is_none());
-        assert_eq!(w.keys(), vec!["essentials", "animator", "designer", "Inking"]);
+        assert_eq!(w.keys(), vec!["essentials", "animator", "designer", "sound", "Inking"]);
     }
 }
