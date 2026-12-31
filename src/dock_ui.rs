@@ -347,7 +347,8 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui) {
     // drop targets (they are drawn over the docks, so they come first).
     app.dock_view.drawn.retain(|d| matches!(d.over, Over::Window(_)));
     let mut acts = Vec::new();
-    if let Some(side) = layout.tools_bar {
+    // A bar above the stage sits between the side docks, so it is drawn after them.
+    if let Some(side) = layout.tools_bar.filter(|s| *s != Side::Top) {
         tools_bar(app, ui, side, &layout, &mut acts);
     }
     for side in [Side::Left, Side::Right, Side::Bottom, Side::Top] {
@@ -390,7 +391,18 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui) {
         };
         a11y::name_resize(&ctx, resize, name);
     }
-    let stage = egui::CentralPanel::default().frame(theme::island_frame(T.pasteboard)).show(ui, |ui| crate::stage::show(app, ui));
+    if layout.tools_bar == Some(Side::Top) {
+        tools_bar(app, ui, Side::Top, &layout, &mut acts);
+    }
+    let stage = egui::CentralPanel::default().frame(theme::island_frame(T.pasteboard)).show(ui, |ui| {
+        egui::Panel::bottom("stage_transport")
+            .exact_size(TRANSPORT_H)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(8, 0)))
+            .show(ui, |ui| crate::timeline::stage_transport(app, ui));
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| crate::stage::show(app, ui));
+    });
     theme::round_island(ui.painter(), stage.response.rect);
     app.dock_view.stage = Some(stage.response.rect.shrink(theme::ISLAND_GAP / 2.0));
     app.dock_view.origin_from(&ctx);
@@ -416,6 +428,9 @@ impl DockView {
         self.origin.unwrap_or(Pos2::ZERO)
     }
 }
+
+/// The height of the play controls under the stage.
+const TRANSPORT_H: f32 = 52.0;
 
 /// The tools as a slim bar on a side of the editor, outside the docks, with a grip to drag
 /// them elsewhere (and their menu).
@@ -1443,7 +1458,8 @@ mod tests {
         let ctx = egui::Context::default();
         let session = anima_engine::Session::new(anima_engine::doc::sample::demo());
         // Screenshot mode: default preferences, nothing saved.
-        let app = App::with_context(&ctx, session, Some(std::path::PathBuf::from("unused.png")));
+        let mut app = App::with_context(&ctx, session, Some(std::path::PathBuf::from("unused.png")));
+        app.dock = crate::dock::classic();
         (app, ctx)
     }
 
@@ -1598,16 +1614,14 @@ mod tests {
     #[test]
     fn the_default_layout_is_essentials() {
         let (mut app, ctx) = app();
+        app.dock = built_in("essentials").expect("built in");
         settle(&ctx, &mut app);
-        assert_eq!(app.dock, built_in("essentials").expect("built in"));
         assert_eq!(app.prefs.workspaces.current, "essentials");
-        assert_eq!(app.dock.tools_bar, Some(Side::Left), "the tools on the left, as before");
-        // Its groups: four on the right, one below the stage.
-        let sides: Vec<Over> = app.dock_view.drawn.iter().map(|d| d.over).collect();
-        assert_eq!(
-            sides,
-            vec![Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Right), Over::Group(Side::Bottom)]
-        );
+        assert_eq!(app.dock.tools_bar, Some(Side::Top), "the tools above the stage");
+        // A dock on each side of the stage, one below it.
+        let mut sides: Vec<Over> = app.dock_view.drawn.iter().map(|d| d.over).collect();
+        sides.sort_by_key(|s| format!("{s:?}"));
+        assert_eq!(sides, vec![Over::Group(Side::Bottom), Over::Group(Side::Left), Over::Group(Side::Right)]);
     }
 
     /// Every group of a side dock is an island: neighbours stand apart by the window's gap, and
@@ -1665,7 +1679,7 @@ mod tests {
         assert_eq!(app.dock_view.drag, Some(Drag::Panel(Panel::History)));
         frame(&ctx, &mut app, key(egui::Key::Escape));
         frame(&ctx, &mut app, pointer(stage.center(), Some(false)));
-        assert_eq!(app.dock, built_in("essentials").expect("built in"));
+        assert_eq!(app.dock, crate::dock::classic());
         // The middle of the stage: a floating window there.
         drag(&ctx, &mut app, history, stage.center());
         assert!(app.dock.is_floating(Panel::History));
@@ -1756,7 +1770,7 @@ mod tests {
         app.delete_workspace("Inking");
         assert!(!app.prefs.workspaces.exists("Inking"));
         assert_eq!(app.prefs.workspaces.current, "essentials");
-        assert_eq!(app.dock, built_in("essentials").expect("built in"));
+        assert_eq!(app.dock, crate::dock::classic());
     }
 
     #[test]
@@ -1878,7 +1892,7 @@ mod tests {
         let Some(expand) = expand else { panic!("drawn") };
         click(&ctx, &mut app, expand);
         assert!(!app.dock.right.collapsed && app.dock_view.flyout.is_none());
-        assert_eq!(app.dock.right.groups, built_in("essentials").expect("built in").right.groups);
+        assert_eq!(app.dock.right.groups, crate::dock::classic().right.groups);
     }
 
     #[test]

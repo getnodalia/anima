@@ -1,7 +1,7 @@
-//! The top bar (Nodalia's creator suite, 44 pt): the main menu (≡) with About, Preferences,
-//! Keyboard Shortcuts and Quit, Home (the start screen), then the menus in the window when the
-//! desktop shows none of its own, the document's name centred, and the workspace selector at the
-//! right. On Linux with Nodalia's window controls ([`App::custom_titlebar`]) the bar is the
+//! The top bar (Nodalia's creator suite, 44 pt): the main menu (≡) with the menus, workspaces,
+//! About, Preferences, Keyboard Shortcuts and Quit, Home (the start screen), the menus in a row
+//! when asked for, the document's name, the screens (Draw, Animate, Sound, Publish) centred, and
+//! Export at the right. On Linux with Nodalia's window controls ([`App::custom_titlebar`]) the bar is the
 //! window's title bar too: its empty space drags the window and the round controls take its end.
 
 use crate::app::App;
@@ -33,7 +33,7 @@ fn icon_button(ui: &mut egui::Ui, rect: Rect, icon: &str, name: &str, selected: 
     resp
 }
 
-/// What the main menu offers.
+/// What the main menu offers besides the menus.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Entry {
     About,
@@ -42,12 +42,19 @@ enum Entry {
     Quit,
 }
 
-/// Nodalia's main menu: a hamburger at the start of the bar with the app's own entries.
+/// Nodalia's main menu: a hamburger at the start of the bar with the menus (when the bar has no
+/// row for them), the workspaces and the app's own entries.
 fn main_menu(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     let button = icon_button(ui, rect, "menu", tr!("Main menu"), false);
     let mut chosen = None;
     egui::Popup::menu(&button).show(|ui| {
         ui.set_min_width(230.0);
+        if !crate::global_menu::shown() && !app.prefs.inline_menu_bar {
+            crate::menus::column(app, ui);
+            ui.separator();
+        }
+        ui.menu_button(tr!("Workspaces"), |ui| workspace_items(app, ui));
+        ui.separator();
         let entries = [
             (Entry::About, tr!("About Ánima"), ""),
             (Entry::Preferences, tr!("Preferences…"), if crate::platform::OS == crate::platform::Os::Mac { "Ctrl+," } else { "Ctrl+U" }),
@@ -72,6 +79,97 @@ fn main_menu(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
         Some(Entry::Shortcuts) => app.show_shortcuts = true,
         Some(Entry::Quit) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
         None => {}
+    }
+}
+
+/// The workspaces (built in, then yours), and Reset, Save Workspace… and Manage Workspaces….
+fn workspace_items(app: &mut App, ui: &mut egui::Ui) {
+    ui.set_min_width(210.0);
+    let current = app.prefs.workspaces.current.clone();
+    for key in app.prefs.workspaces.keys() {
+        let name = crate::i18n::t_dyn(crate::dock::Workspaces::name(&key)).into_owned();
+        if ui.add(egui::Button::new(name).selected(key == current).min_size(vec2(0.0, 24.0))).clicked() {
+            app.switch_workspace(&key);
+            ui.close();
+        }
+    }
+    ui.separator();
+    if ui.button(tr!("Reset Workspace")).clicked() {
+        app.reset_workspace();
+        ui.close();
+    }
+    if ui.button(tr!("Save Workspace…")).clicked() {
+        app.prompt =
+            Some(crate::app::Prompt { title: tr_noop!("Save Workspace"), cmd: "view.save_workspace", key: "name", text: String::new(), focus: true });
+        ui.close();
+    }
+    if ui.button(tr!("Manage Workspaces…")).clicked() {
+        crate::workspaces_window::open(app);
+        ui.close();
+    }
+}
+
+/// The screens in the middle of the bar: what the animator is doing, each its own layout.
+const SCREENS: [(&str, &str); 4] =
+    [("designer", tr_noop!("Draw")), ("essentials", tr_noop!("Animate")), ("sound", tr_noop!("Sound")), ("publish", tr_noop!("Publish"))];
+
+/// The width the screens' capsule takes, and the capsule itself, centred at `center`.
+fn screen_widths(ui: &egui::Ui) -> (Vec<f32>, f32) {
+    let widths: Vec<f32> = SCREENS
+        .iter()
+        .map(|(_, name)| ui.painter().layout_no_wrap(crate::i18n::t(name).to_string(), font(Type::Body), T.text).size().x + 28.0)
+        .collect();
+    let total = widths.iter().sum::<f32>() + 8.0;
+    (widths, total)
+}
+
+fn screens(app: &mut App, ui: &mut egui::Ui, center: egui::Pos2) {
+    let (widths, total) = screen_widths(ui);
+    let capsule = Rect::from_center_size(center, vec2(total, 32.0));
+    ui.painter().rect_filled(capsule, 16.0, T.panel);
+    let mut x = capsule.left() + 4.0;
+    let current = app.prefs.workspaces.current.clone();
+    for ((key, name), w) in SCREENS.into_iter().zip(widths) {
+        let r = Rect::from_min_size(pos2(x, capsule.top() + 3.0), vec2(w, 26.0));
+        x = r.right();
+        let label = crate::i18n::t(name).to_string();
+        let selected = key == current;
+        let resp = ui.interact(r, egui::Id::unique(("screen", key)), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, selected, label.clone()));
+        let fill = if selected {
+            T.text
+        } else if resp.hovered() {
+            T.hover
+        } else {
+            egui::Color32::TRANSPARENT
+        };
+        ui.painter().rect_filled(r, 13.0, fill);
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, label.as_str(), font(Type::Body), if selected { T.chrome } else { T.text_dim });
+        crate::a11y::focus_ring(ui, &resp);
+        if resp.clicked() {
+            if key == "publish" {
+                crate::publish_panel::open(app);
+            } else if !selected {
+                app.switch_workspace(key);
+            }
+        }
+    }
+}
+
+/// The Export button: an accent pill, publishing with the current settings (File › Publish).
+fn export_pill(app: &mut App, ui: &mut egui::Ui, rx: &mut f32, cy: f32) {
+    let label = tr!("Export");
+    let w = ui.painter().layout_no_wrap(label.to_string(), font(Type::Body), T.text).size().x + 32.0;
+    let r = Rect::from_min_size(pos2(*rx - w, cy - 15.0), vec2(w, 30.0));
+    *rx = r.left() - 8.0;
+    let resp = ui.interact(r, egui::Id::unique("export_pill"), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, label));
+    let fill = if resp.hovered() { T.accent_text } else { T.accent };
+    ui.painter().rect_filled(r, 15.0, fill);
+    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, label, font(Type::Body), T.on_fill);
+    crate::a11y::focus_ring(ui, &resp);
+    if resp.clicked() {
+        app.request("file.publish", serde_json::json!({}));
     }
 }
 
@@ -109,7 +207,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     x = home.max.x + 8.0;
     // The menus, unless the desktop shows them in its own bar.
     let mut left_end = x;
-    if !crate::global_menu::shown() {
+    if !crate::global_menu::shown() && app.prefs.inline_menu_bar {
         let menu_rect = Rect::from_min_max(pos2(x, rect.min.y + 8.0), pos2(rect.max.x, rect.max.y - 8.0));
         let mut mu = ui.new_child(egui::UiBuilder::new().max_rect(menu_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
         {
@@ -134,59 +232,20 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
         let mut au = ui.new_child(egui::UiBuilder::new().max_rect(r));
         app.assistant_button(&mut au, BUTTON);
     }
-    workspace_selector(app, ui, &mut rx, cy);
-    // The document's name, centred while the groups either side leave it room.
+    export_pill(app, ui, &mut rx, cy);
+    // The screens in the middle of the bar (clear of the groups either side), then the
+    // document's name after the hamburger.
+    let (_, total) = screen_widths(ui);
+    let center = rect.center().x.min(rx - 8.0 - total / 2.0).max(left_end + 8.0 + total / 2.0);
+    screens(app, ui, pos2(center, cy));
     let name = app.s.path.as_ref().and_then(|p| p.file_name()).map_or_else(|| tr!("Untitled").to_string(), |n| n.to_string_lossy().into_owned());
     let title = if app.s.is_dirty() { tr!("{name} — Edited", name = name) } else { name };
-    let (left, right) = (left_end + 12.0, rx - 12.0);
+    let (left, right) = (left_end + 4.0, center - total / 2.0 - 12.0);
     if right > left + 40.0 {
         let mut job = egui::text::LayoutJob::simple_singleline(title, font(Type::Body), T.text);
         job.wrap = egui::text::TextWrapping::truncate_at_width(right - left);
         let galley = p.layout_job(job);
-        let half = galley.size().x / 2.0;
-        let center = if rect.center().x - half >= left && rect.center().x + half <= right { rect.center().x } else { (left + right) / 2.0 };
-        p.with_clip_rect(Rect::from_min_max(pos2(left, rect.min.y), pos2(right, rect.max.y))).galley(
-            pos2(center - half, cy - galley.size().y / 2.0),
-            galley,
-            T.text,
-        );
-    }
-}
-
-/// The creator suite's workspace selector, right-aligned at `rx` (moved to its left edge):
-/// Essentials, Animator, Designer and yours, then Reset, Save Workspace… and Manage Workspaces….
-fn workspace_selector(app: &mut App, ui: &mut egui::Ui, rx: &mut f32, cy: f32) {
-    let keys = app.prefs.workspaces.keys();
-    let names: Vec<String> = keys.iter().map(|k| crate::i18n::t_dyn(crate::dock::Workspaces::name(k)).into_owned()).collect();
-    let current_key = app.prefs.workspaces.current.clone();
-    let current = crate::i18n::t_dyn(crate::dock::Workspaces::name(&current_key)).into_owned();
-    let w = (ui.painter().layout_no_wrap(current.clone(), egui::FontId::proportional(13.0), T.text).size().x + 44.0).clamp(130.0, 200.0);
-    let r = Rect::from_min_size(pos2(*rx - w, cy - 14.0), vec2(w, 28.0));
-    *rx = r.min.x;
-    let mut wu = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-    let saved_from = crate::dock::BUILT_IN.len().min(keys.len());
-    let actions = [tr!("Reset Workspace"), tr!("Save Workspace…"), tr!("Manage Workspaces…")];
-    use nodalia_theme::creator::WorkspacePick;
-    match nodalia_theme::creator::workspace_selector(&mut wu, &crate::theme::creator(), "anima", &current, &refs, saved_from, &actions, w) {
-        Some(WorkspacePick::Workspace(i)) => {
-            if let Some(k) = keys.get(i)
-                && *k != current_key
-            {
-                app.switch_workspace(k);
-            }
-        }
-        Some(WorkspacePick::Action(0)) => app.reset_workspace(),
-        Some(WorkspacePick::Action(1)) => {
-            app.prompt = Some(crate::app::Prompt {
-                title: tr_noop!("Save Workspace"),
-                cmd: "view.save_workspace",
-                key: "name",
-                text: String::new(),
-                focus: true,
-            });
-        }
-        Some(WorkspacePick::Action(_)) => crate::workspaces_window::open(app),
-        None => {}
+        let at = pos2(left, cy - galley.size().y / 2.0);
+        p.with_clip_rect(Rect::from_min_max(pos2(left, rect.min.y), pos2(right, rect.max.y))).galley(at, galley, T.text);
     }
 }

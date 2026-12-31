@@ -236,6 +236,9 @@ pub struct Prefs {
     /// The offer to add an AppImage to the applications menu was answered (ADR 0094): it is
     /// made once; Preferences › About adds or removes the entry any time.
     pub desktop_offered: bool,
+    /// The menus have a row of their own in the top bar; off, they are under the main menu (≡).
+    /// A desktop's own menu bar replaces both.
+    pub inline_menu_bar: bool,
 }
 
 /// Most publish presets kept, and the longest name one has.
@@ -296,6 +299,7 @@ impl Default for Prefs {
             render_mode: RenderMode::Auto,
             stage_renderer: StageRenderer::Gpu,
             window_backend: WindowBackend::Auto,
+            inline_menu_bar: false,
             window_controls: WindowControls::Nodalia,
             native_dialogs: true,
             timeline_start_gap: 0.0,

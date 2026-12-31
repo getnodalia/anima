@@ -20,7 +20,8 @@ fn frame(ctx: &egui::Context, app: &mut App, events: Vec<Event>) {
 
 fn app() -> (egui::Context, App) {
     let ctx = egui::Context::default();
-    let app = App::with_context(&ctx, Session::new(sample::demo()), Some(std::path::PathBuf::from("unused.png")));
+    let mut app = App::with_context(&ctx, Session::new(sample::demo()), Some(std::path::PathBuf::from("unused.png")));
+    app.dock = crate::dock::classic();
     (ctx, app)
 }
 
@@ -112,7 +113,7 @@ fn drawing_and_free_transform_snap_to_guides() {
     // point, not the box; ADR 0111.)
     let sel = app.s.selection_bounds();
     let cx = (sel.min.x + sel.max.x) * 0.5;
-    let inside = screen_of(cx, (sel.min.y + sel.max.y) * 0.5) + vec2(0.0, 12.0);
+    let inside = screen_of(cx, (sel.min.y + sel.max.y) * 0.5) + vec2(0.0, sel.height() * g.zoom * 0.2);
     let dx = (500.0 - cx) * g.zoom - 3.0;
     drag(&ctx, &mut app, inside, inside + vec2(dx, 0.0));
     let after = app.s.selection_bounds();

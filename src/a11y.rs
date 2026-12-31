@@ -804,7 +804,7 @@ mod tests {
             return; // macOS keeps its own menu conventions (ADR 0064).
         }
         use egui::{Key, Modifiers as M};
-        let (_, mut app, ctx) = tree(|_, _| {});
+        let (_, mut app, ctx) = tree(|app, _| app.prefs.inline_menu_bar = true);
         let tops = app.menu_keys.top_ids().to_vec();
         assert_eq!(tops.len(), crate::menus::TOP_MENUS.len());
         let focused = |ctx: &egui::Context| ctx.memory(|m| m.focused());
@@ -955,7 +955,10 @@ mod tests {
 
     #[test]
     fn ctrl_f6_moves_focus_through_the_panels_and_back() {
-        let (_, mut app, ctx) = tree(|_, _| {});
+        let (_, mut app, ctx) = tree(|app, _| {
+            app.dock = crate::dock::classic();
+            app.prefs.inline_menu_bar = true;
+        });
         let mut seen = Vec::new();
         // Each docked panel in Essentials is a stop (ADR 0075); the Motion Editor and the Movie
         // Explorer are behind other tabs, so they are skipped.

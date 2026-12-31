@@ -401,29 +401,74 @@ pub fn icon_button_wide(ui: &mut egui::Ui, tip: &str, on: Option<bool>, icon: Ic
     resp.on_hover_text(tip)
 }
 
-fn transport(app: &mut App, ui: &mut egui::Ui) {
+/// The play controls under the stage: the time at the left, the transport in the middle with a
+/// round play button, the loop, sound, onion skin and camera at the right.
+pub fn stage_transport(app: &mut App, ui: &mut egui::Ui) {
+    let bar = ui.max_rect();
+    let fps = app.s.doc.stage.fps.max(1.0);
+    let total = app.s.frame_count().max(app.s.frame + 1);
+    let now = app.s.frame + 1;
+    let clock = |frame: u32| {
+        let seconds = (frame as f32 / fps) as u32;
+        format!("{:02}:{:02}", seconds / 60, seconds % 60)
+    };
+    let side = ((bar.width() - TRANSPORT_W) / 2.0).max(0.0);
+    let part = |x: f32, w: f32| Rect::from_min_size(pos2(x, bar.top()), vec2(w, bar.height()));
+    let left = ui.new_child(egui::UiBuilder::new().max_rect(part(bar.left(), side)).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    {
+        let mut ui = left;
+        ui.set_clip_rect(part(bar.left(), side).intersect(ui.clip_rect()));
+        ui.label(text(Type::DataLarge, format!("{now:>3}")).color(T.accent_text)).named(tr!("Current frame")).on_hover_text(tr!("Current frame"));
+        ui.label(text(Type::Data, format!("{} / {}", clock(app.s.frame), clock(total))).color(T.text_dim)).on_hover_text(tr!("Time at the playhead"));
+    }
+    let mut mid = ui.new_child(
+        egui::UiBuilder::new().max_rect(part(bar.left() + side, bar.width() - 2.0 * side)).layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
     // Named with the keys in effect (the user may have changed them).
     let step = |app: &mut App, ui: &mut egui::Ui, name: &str, id: &str, icon: Icon| {
         if icon_button(ui, &a11y::with_key(name, app.keymap.primary(id)), None, icon).clicked() {
             app.run(id, json!({}));
         }
     };
-    step(app, ui, tr!("First frame"), "timeline.first_frame", Icon::First);
-    step(app, ui, tr!("Previous frame"), "timeline.prev_frame", Icon::Prev);
-    let playing = app.playing;
-    if icon_button(ui, &a11y::with_key(tr!("Play / Stop"), Some("Enter")), Some(playing), if playing { Icon::Pause } else { Icon::Play }).clicked() {
-        app.toggle_play();
-    }
-    step(app, ui, tr!("Next frame"), "timeline.next_frame", Icon::Next);
-    step(app, ui, tr!("Last frame"), "timeline.last_frame", Icon::Last);
+    step(app, &mut mid, tr!("First frame"), "timeline.first_frame", Icon::First);
+    step(app, &mut mid, tr!("Previous frame"), "timeline.prev_frame", Icon::Prev);
+    play_button(app, &mut mid);
+    step(app, &mut mid, tr!("Next frame"), "timeline.next_frame", Icon::Next);
+    step(app, &mut mid, tr!("Last frame"), "timeline.last_frame", Icon::Last);
+    let right = part(bar.right() - side, side);
+    let out = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    let mut ui = out;
+    ui.set_clip_rect(right.intersect(ui.clip_rect()));
+    camera_toggle(app, &mut ui);
+    crate::onion::buttons(app, &mut ui);
+    volume(app, &mut ui);
     let looping = app.looping;
-    if icon_button(ui, tr!("Loop playback"), Some(looping), Icon::Loop).clicked() {
+    if icon_button(&mut ui, tr!("Loop playback"), Some(looping), Icon::Loop).clicked() {
         app.looping = !app.looping;
     }
-    volume(app, ui);
-    crate::onion::buttons(app, ui);
-    // Add Camera, as Animate has it on the timeline: on while the scene has a camera; a click
-    // then takes it away (asking first when the camera moves; undoable).
+}
+
+/// The width the five transport buttons take in the middle of the bar, play included.
+const TRANSPORT_W: f32 = 190.0;
+
+/// Play or stop: a solid disc, the one control the eye should find first.
+fn play_button(app: &mut App, ui: &mut egui::Ui) {
+    let playing = app.playing;
+    let (rect, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
+    let fill = if resp.hovered() { T.accent } else { T.text };
+    ui.painter().circle_filled(rect.center(), 20.0, fill);
+    icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(18.0, 18.0)), if playing { Icon::Pause } else { Icon::Play }, T.chrome);
+    a11y::focus_ring(ui, &resp);
+    let tip = a11y::with_key(tr!("Play / Stop"), Some("Enter"));
+    a11y::control(ui, &resp, Role::Button, &tip, Some(playing));
+    if resp.on_hover_text(tip).clicked() {
+        app.toggle_play();
+    }
+}
+
+/// Add Camera, as Animate has it: on while the scene has a camera; a click then takes it away
+/// (asking first when the camera moves; undoable).
+fn camera_toggle(app: &mut App, ui: &mut egui::Ui) {
     let has = app.s.timeline().camera_layer().is_some();
     if icon_button(ui, if has { tr!("Remove camera") } else { tr!("Add camera") }, Some(has), Icon::Camera).clicked() {
         if has {
@@ -2094,8 +2139,6 @@ fn fps_label(fps: f32) -> String {
 }
 
 fn header(app: &mut App, ui: &mut egui::Ui) {
-    transport(app, ui);
-    ui.add_space(4.0);
     let fps = app.s.doc.stage.fps;
     let f = app.s.frame;
     // Fixed-width readouts: digits stay put while the playhead moves.
