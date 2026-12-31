@@ -125,7 +125,7 @@ web-time.workspace = true
 sys-locale = "0.3"
 # The Nodalia Design Language (MIT): palette, creator-suite parts, icons and window controls.
 nodalia-arco = { git = "https://github.com/getnodalia/nodalia-design", rev = "9b0cbafc101ee15a931d1e24282c58ba44459e0b" }
-nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "3aa73880d88a1d64612526ed0bbcc7a8dc08acbf", features = ["creator"] }
+nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "7ee2c9f8a3020ea92adedbc5bd4e93fc3e299b03", features = ["creator"] }
 nodalia-app-icon = { git = "https://github.com/getnodalia/nodalia-design", version = "0.1.0-alpha.1", rev = "39bd314b7a2cb09b6634251e7f200e9ddbad7ec3", features = ["egui"] }
 # Windows' caption buttons in Ánima's own header. Every target: the title bar reads its width and whether it is wanted.
 nodalia-caption = { git = "https://github.com/getnodalia/nodalia-design", rev = "e862fd8e6151bde3903a45d0f659fd0087652011" }
@@ -137,7 +137,7 @@ anima-guide.workspace = true
 # headless MCP server, so live and headless never drift.
 anima-cli = { path = "crates/cli" }
 # The AI assistant's chat, providers and MCP door, shared by the Nodalia apps (MIT OR Apache-2.0).
-nodalia-assistant = { git = "https://github.com/getnodalia/nodalia-design", rev = "3aa73880d88a1d64612526ed0bbcc7a8dc08acbf", features = ["egui"] }
+nodalia-assistant = { git = "https://github.com/getnodalia/nodalia-design", rev = "7ee2c9f8a3020ea92adedbc5bd4e93fc3e299b03", features = ["egui"] }
 # Release checks and in-place updates, shared by the Nodalia apps (MIT). Without its egui windows:
 # Ánima draws its own with the egui it already uses.
 nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "ab812bf438e0b089d6bf0ef39e7925a4dc9f7b00" }
