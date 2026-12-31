@@ -18,7 +18,7 @@ rust-version = "1.95"
 nodalia-atomic = { git = "https://github.com/getnodalia/foundation", rev = "f4988fbaea19a2e9d1e0fe98a61f7aec0aa92b51", version = "=1.0.0" }
 nodalia-region = { git = "https://github.com/getnodalia/nodalia-design", rev = "52cb30424ba9668129deaf54a210c6ba4ea83802" }
 nodalia-video = { git = "https://github.com/getnodalia/foundation", rev = "92714f3ab1a4e765c7cdf681c6ec63956f26f653", default-features = false, features = ["screen-video"] }
-nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "d6ba152de9691955180f2938502ddbd010ef45ea" }
+nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "ef499ef47a16a1e64ef6131aa0b20021046b9166", version = "=1.0.0" }
 nodalia-lottie = { git = "https://github.com/getnodalia/foundation", rev = "1f892d8467ccdd6ca42be6906aa5cfc7f477248c" }
 anima-geom = { path = "crates/geom" }
 anima-doc = { path = "crates/doc" }
@@ -32,7 +32,7 @@ anima-plugins = { path = "crates/plugins" }
 anima-audio = { path = "crates/audio" }
 anima-gpu = { path = "crates/gpu" }
 anima-guide = { path = "crates/guide" }
-nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
+nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "ef499ef47a16a1e64ef6131aa0b20021046b9166", version = "=1.0.0" }
 nodalia-base64 = { git = "https://github.com/getnodalia/foundation", rev = "bc35b75cd241775d17b2132714d3c434517b5b5e", version = "=1.0.0" }
 nodalia-raster = { git = "https://github.com/getnodalia/foundation", rev = "bc35b75cd241775d17b2132714d3c434517b5b5e", version = "=1.0.0" }
 nodalia-html = { version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13", default-features = false }
