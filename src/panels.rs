@@ -824,6 +824,8 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
 
     // ---- while typing on the stage: the selected characters' style (ADR 0085) ----
     app.text_props_rect = None;
+    inspector_header(app, ui, sel.first().map(|e| e.as_ref()), sel.len());
+    let object = !app.props_frame;
     if let Some(title) = app.text_edit.as_ref().map(crate::rich_edit::title) {
         section(ui, "prop_text_selection", Section::Rule, &title, None, |ui| crate::rich_edit::selection_rows(app, ui));
     }
@@ -872,11 +874,11 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
     }
     // ---- the camera, with the Camera tool or its layer active (ADR 0027) ----
     let camera_layer = app.s.timeline().camera_layer().map(|l| l.id);
-    if camera_layer.is_some() && (app.tool == Tool::Camera || camera_layer == Some(app.s.layer)) {
+    if object && camera_layer.is_some() && (app.tool == Tool::Camera || camera_layer == Some(app.s.layer)) {
         section(ui, "prop_camera", Section::Rule, tr!("Camera"), None, |ui| camera_props(app, ui));
     }
     // ---- the bone picked on the stage (ADR 0043) ----
-    if let Some(id) = app.bone_sel {
+    if object && let Some(id) = app.bone_sel {
         let name = app.s.timeline().layers.iter().find_map(|l| l.armature.as_ref().and_then(|a| a.bone(id)).map(|b| b.name.clone()));
         if let Some(name) = name {
             let title = if name.is_empty() { tr!("Bone").to_string() } else { tr!("Bone: {name}", name = name) };
@@ -888,10 +890,12 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
         [e] if matches!(&e.kind, ElementKind::Shape(sh) if sh.live_warp().is_some()) => Some(e.id),
         _ => None,
     });
-    if app.tool == Tool::Warp || warp_target.is_some() {
+    if object && (app.tool == Tool::Warp || warp_target.is_some()) {
         section(ui, "prop_warp", Section::Rule, tr!("Asset Warp"), None, |ui| warp_props(app, ui, warp_target));
     }
-    if let Some(e) = sel.first() {
+    if !object {
+        // The frame has its own pill.
+    } else if let Some(e) = sel.first() {
         // One count per template: the layers' phrase is its own plural, with its preposition, so
         // its grammar travels with it, and the outer sentence places it.
         let title = match (sel.len(), app.s.selected_layers().len()) {
@@ -908,11 +912,60 @@ pub(crate) fn properties(app: &mut App, ui: &mut egui::Ui) {
     }
     // ---- frame ----
     let frame = app.s.frame;
-    if let Some(layer) = app.s.active_layer().cloned() {
+    if !object && let Some(layer) = app.s.active_layer().cloned() {
         // Mixed title: prose label, data value.
         let detail = format!("{} · {}", frame + 1, layer.name);
         section(ui, "prop_frame", Section::Rule, tr!("Frame"), Some(&detail), |ui| frame_props(app, ui, &layer, frame));
     }
+}
+
+/// The inspector's head: what is selected by name, where it is, and the Object / Frame pills.
+fn inspector_header(app: &mut App, ui: &mut egui::Ui, e: Option<&anima_engine::doc::Element>, count: usize) {
+    let e = e.filter(|_| count == 1);
+    let symbol = e.and_then(|e| match &e.kind {
+        ElementKind::Symbol { symbol, .. } => app.s.doc.symbol(*symbol).map(|s| s.name.clone()),
+        _ => None,
+    });
+    let (name, kind) = match (symbol, e) {
+        (Some(name), _) => (name, Some(tr!("Symbol").to_string())),
+        (None, Some(e)) => (element_title(&app.s.doc, e), None),
+        (None, None) if count > 1 => (trn!("{n} element", "{n} elements", count), None),
+        (None, None) => (tr!("Document").to_string(), None),
+    };
+    let at = format!("{} {}", tr!("Frame"), app.s.frame + 1);
+    let detail = match kind {
+        Some(k) => format!("{k} · {at}"),
+        None => at,
+    };
+    ui.add(egui::Label::new(text(Type::Title, name)).truncate());
+    ui.add(egui::Label::new(text(Type::Label, detail).color(T.text_faint)).truncate());
+    ui.add_space(6.0);
+    // Wraps in a narrow dock or with long names.
+    ui.horizontal_wrapped(|ui| {
+        for (frame, label) in [(false, tr!("Object")), (true, tr!("Frame"))] {
+            if crate::theme::pill(ui, label, app.props_frame == frame).clicked() {
+                app.props_frame = frame;
+            }
+        }
+    });
+    ui.add_space(8.0);
+}
+
+/// A wide capsule slider under a value row; the value while it is being dragged.
+fn capsule(ui: &mut egui::Ui, value: f64, (min, max): (f64, f64), label: &str) -> Option<f64> {
+    let width = ui.available_width().max(40.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 20.0), egui::Sense::click_and_drag());
+    let at = |v: f64| ((v - min) / (max - min)).clamp(0.0, 1.0) as f32;
+    let knob = rect.height() / 2.0;
+    let x = rect.min.x + knob + at(value) * (rect.width() - 2.0 * knob);
+    let p = ui.painter();
+    p.rect_filled(rect, knob, T.field);
+    p.rect_filled(egui::Rect::from_min_max(rect.min, egui::pos2(x + knob, rect.max.y)), knob, T.accent);
+    p.circle_filled(egui::pos2(x, rect.center().y), knob - 3.0, egui::Color32::WHITE);
+    resp.widget_info(|| egui::WidgetInfo::slider(true, value, label));
+    let pointer = resp.interact_pointer_pos().filter(|_| resp.clicked() || resp.dragged())?;
+    let f = f64::from(((pointer.x - rect.min.x - knob) / (rect.width() - 2.0 * knob).max(1.0)).clamp(0.0, 1.0));
+    Some((min + f * (max - min)).round())
 }
 
 /// The Blending row of a movie clip or button instance.
@@ -1284,12 +1337,24 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                     .named(tr!("mixed"));
             }
         });
+        // One object scales evenly from its slider; the two fields keep the rest.
+        if !many
+            && sx > 0.0
+            && sy > 0.0
+            && let Some(v) = capsule(ui, f64::from(sx), (0.0, 200.0), tr!("Scale"))
+        {
+            let (nx, ny) = linked_scale((sx, sy), (v.max(1.0) as f32, sy), true);
+            live(app, tr_noop!("Scale"), "element.set_transform", json!({"sx": nx / 100.0, "sy": ny / 100.0}));
+        }
         row(ui, tr!("Rotation"), |ui| {
             if ui.add(egui::DragValue::new(&mut rot).suffix("°").speed(0.5).range(-360.0..=360.0).max_decimals(1)).named(tr!("Rotation")).changed() {
                 live(app, tr_noop!("Rotate"), "element.set_transform", json!({"rotation": rot}));
             }
             mixed(ui, m.rotation);
         });
+        if !many && let Some(v) = capsule(ui, f64::from(rot), (-180.0, 180.0), tr!("Rotation")) {
+            live(app, tr_noop!("Rotate"), "element.set_transform", json!({"rotation": v}));
+        }
         // The transformation point (ADR 0111): one symbol instance keeps its own, and the
         // fields above (and Free Transform, and tweens) then turn and scale it about it.
         if !many

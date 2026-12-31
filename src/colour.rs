@@ -290,12 +290,9 @@ pub(crate) fn picker(ui: &mut egui::Ui, popup: Id, c: &mut [u8; 4], alpha: bool,
             }
         }
         View::Mixer => {
-            let mut m = c32(*c);
-            ui.spacing_mut().slider_width = (CELL * (COLS + 1) as f32).max(200.0);
-            let a = if alpha { egui::color_picker::Alpha::OnlyBlend } else { egui::color_picker::Alpha::Opaque };
-            if egui::color_picker::color_picker_color32(ui, &mut m, a) {
-                let [r, g, b, al] = m.to_srgba_unmultiplied();
-                *c = [r, g, b, if alpha { al } else { 255 }];
+            let width = (CELL * (COLS + 1) as f32).max(200.0);
+            if let Some([r, g, b]) = mixer(ui, popup, [c[0], c[1], c[2]], width) {
+                *c = [r, g, b, if alpha { c[3] } else { 255 }];
                 remember(ui.ctx(), popup, [r, g, b]);
                 changed = true;
             }
@@ -343,6 +340,61 @@ pub(crate) fn picker(ui: &mut egui::Ui, popup: Id, c: &mut [u8; 4], alpha: bool,
         });
     }
     changed
+}
+
+/// The mixer: a saturation and brightness square over a hue bar, with its own names (egui's
+/// picker has English ones nobody can translate). The new colour after a click or drag.
+fn mixer(ui: &mut egui::Ui, popup: Id, rgb: [u8; 3], width: f32) -> Option<[u8; 3]> {
+    use egui::ecolor::Hsva;
+    let key = popup.with("mixer_hsv");
+    let now = Hsva::from_srgb(rgb);
+    // A grey or black has no hue of its own: keep the one being mixed.
+    let mut hsv = ui.data(|d| d.get_temp::<Hsva>(key)).filter(|h| h.to_srgb() == rgb).unwrap_or(now);
+    let gradient = |p: &egui::Painter, rect: Rect, cols: u32, rows: u32, at: &dyn Fn(f32, f32) -> Color32| {
+        let mut mesh = egui::Mesh::default();
+        for y in 0..=rows {
+            for x in 0..=cols {
+                let (fx, fy) = (x as f32 / cols as f32, y as f32 / rows as f32);
+                mesh.colored_vertex(pos2(rect.min.x + fx * rect.width(), rect.min.y + fy * rect.height()), at(fx, fy));
+                if x < cols && y < rows {
+                    let i = y * (cols + 1) + x;
+                    mesh.add_triangle(i, i + 1, i + cols + 1);
+                    mesh.add_triangle(i + 1, i + cols + 2, i + cols + 1);
+                }
+            }
+        }
+        p.add(egui::Shape::mesh(mesh));
+    };
+    let knob = |p: &egui::Painter, at: Pos2, fill: Color32| {
+        p.circle(at, 6.0, fill, Stroke::new(2.0, Color32::WHITE));
+    };
+    let mut changed = false;
+
+    let (square, resp) = ui.allocate_exact_size(vec2(width, width * 0.6), Sense::click_and_drag());
+    resp.widget_info(|| egui::WidgetInfo::slider(true, f64::from(hsv.s * 100.0), tr!("Saturation")));
+    if let Some(at) = resp.interact_pointer_pos() {
+        hsv.s = ((at.x - square.min.x) / square.width()).clamp(0.0, 1.0);
+        hsv.v = 1.0 - ((at.y - square.min.y) / square.height()).clamp(0.0, 1.0);
+        changed = true;
+    }
+    gradient(ui.painter(), square, 24, 16, &|x, y| Color32::from(Hsva::new(hsv.h, x, 1.0 - y, 1.0)));
+    let at = pos2(square.min.x + hsv.s * square.width(), square.min.y + (1.0 - hsv.v) * square.height());
+    knob(ui.painter(), at, Color32::from(Hsva::new(hsv.h, hsv.s, hsv.v, 1.0)));
+
+    let (bar, resp) = ui.allocate_exact_size(vec2(width, 16.0), Sense::click_and_drag());
+    resp.widget_info(|| egui::WidgetInfo::slider(true, f64::from(hsv.h * 360.0), tr!("Hue")));
+    if let Some(at) = resp.interact_pointer_pos() {
+        hsv.h = ((at.x - bar.min.x) / bar.width()).clamp(0.0, 1.0);
+        changed = true;
+    }
+    gradient(ui.painter(), bar, 36, 1, &|x, _| Color32::from(Hsva::new(x, 1.0, 1.0, 1.0)));
+    knob(ui.painter(), pos2(bar.min.x + hsv.h * bar.width(), bar.center().y), Color32::from(Hsva::new(hsv.h, 1.0, 1.0, 1.0)));
+
+    if !changed {
+        return None;
+    }
+    ui.data_mut(|d| d.insert_temp(key, hsv));
+    Some(hsv.to_srgb())
 }
 
 /// The hex field: shows the colour, and takes a typed one as soon as it reads as a colour.
@@ -494,6 +546,48 @@ mod tests {
             assert_eq!(parse_hex(&to_hex(c, true), true), Some(c));
         }
         assert_eq!(to_hex([1, 2, 3, 4], false), "#010203", "no alpha where the colour has none");
+    }
+
+    /// A press on the mixer's square takes that saturation and brightness, and a colour mixed
+    /// down to black keeps its hue.
+    #[test]
+    fn the_mixer_picks_from_its_square_and_keeps_the_hue_in_black() {
+        let ctx = egui::Context::default();
+        let run = |rgb: [u8; 3], at: Option<Pos2>| {
+            let mut got = None;
+            let mut first = Pos2::ZERO;
+            let mut input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 400.0))), ..Default::default() };
+            if let Some(p) = at {
+                input.events = vec![
+                    egui::Event::PointerMoved(p),
+                    egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() },
+                ];
+            }
+            let mut frame = ctx.run_ui(input, |ui| {
+                first = ui.cursor().min;
+                got = mixer(ui, Id::unique("test_mixer"), rgb, 200.0);
+            });
+            frame.textures_delta.clear();
+            let mut up = egui::RawInput::default();
+            if let Some(p) = at {
+                up.events =
+                    vec![egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() }];
+                let mut frame = ctx.run_ui(up, |ui| {
+                    mixer(ui, Id::unique("test_mixer"), rgb, 200.0);
+                });
+                frame.textures_delta.clear();
+            }
+            (got, first)
+        };
+        let blue = [0, 0, 255];
+        let (none, origin) = run(blue, None);
+        assert_eq!(none, None, "nothing changes on its own");
+        let (black, _) = run(blue, Some(origin + vec2(199.0, 119.5)));
+        let black = black.unwrap();
+        assert!(black.iter().all(|c| *c < 40), "the foot of the square is dark: {black:?}");
+        let (bright, _) = run(black, Some(origin + vec2(199.0, 1.0)));
+        let [r, g, b] = bright.unwrap();
+        assert!(b > 240 && r < 30 && g < 30, "and back up it is still blue: {r} {g} {b}");
     }
 
     /// #248: the 216 web-safe colours, each once, black at the top left and white where the

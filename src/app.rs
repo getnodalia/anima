@@ -661,6 +661,8 @@ pub struct App {
     pub zoom_text: Option<String>,
     /// The bone picked on the stage (ADR 0043; view state).
     pub bone_sel: Option<anima_engine::doc::BoneId>,
+    /// The inspector shows the frame (else the object) under its header (view state).
+    pub props_frame: bool,
     /// The Bind tool's options: Paint Weights, the brush, the focused point (ADR 0090).
     pub bind: crate::bind_tool::BindOptions,
     /// The warp pin picked with the Warp tool, and the artwork it is on (ADR 0079; view state).
@@ -983,6 +985,7 @@ impl App {
             xf: crate::xform::State::default(),
             zoom_text: None,
             bone_sel: None,
+            props_frame: false,
             bind: crate::bind_tool::BindOptions::default(),
             warp_pin: None,
             motion_anchors: Vec::new(),

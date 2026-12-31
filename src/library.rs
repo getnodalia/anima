@@ -498,11 +498,7 @@ fn kind_pills(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal_wrapped(|ui| {
         for (sounds, label) in [(false, tr!("Symbols")), (true, tr!("Sounds"))] {
             let on = app.library.sounds == sounds;
-            let button = egui::Button::new(text(Type::Body, label))
-                .truncate()
-                .fill(if on { T.active } else { T.field })
-                .corner_radius(egui::CornerRadius::same(crate::theme::PILL_RADIUS));
-            if ui.add(button).clicked() {
+            if crate::theme::pill(ui, label, on).clicked() {
                 app.library.sounds = sounds;
             }
         }

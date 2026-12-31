@@ -795,6 +795,15 @@ pub enum Section {
     Rule,
 }
 
+/// A filter pill: filled a shade brighter while it is the chosen one.
+pub fn pill(ui: &mut egui::Ui, label: &str, on: bool) -> egui::Response {
+    let button = egui::Button::new(text(Type::Body, label))
+        .truncate()
+        .fill(if on { T.active } else { T.field })
+        .corner_radius(egui::CornerRadius::same(PILL_RADIUS));
+    ui.add(button)
+}
+
 /// A collapsible section: a header the whole width of the row (one big click target, keyboard
 /// focusable, announced as expanded/collapsed), then `add` while open. Open state is kept per
 /// `id` for the session. `detail` is an optional data value shown after the title in the data
