@@ -92,15 +92,6 @@ impl Default for Cache {
 }
 
 impl Cache {
-    /// `(images, MB, hit %)` of the render cache, for the status bar.
-    pub fn stats(&self) -> Option<(usize, f32, f32)> {
-        self.service.as_ref().map(|s| {
-            let (n, bytes, hits, misses) = s.cache_stats();
-            let total = (hits + misses).max(1);
-            (n, bytes as f32 / (1024.0 * 1024.0), hits as f32 * 100.0 / total as f32)
-        })
-    }
-
     fn has(&mut self, key: u64) -> bool {
         self.tick += 1;
         let tick = self.tick;

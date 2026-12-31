@@ -3,7 +3,7 @@
 use crate::a11y::{self, Named};
 use crate::app::{App, Tool};
 use crate::icons::{self, Icon};
-use crate::theme::{Section, T, TARGET, TOOL_BUTTON, TOOL_ICON, Type, color, section, text, to_color32, with_type};
+use crate::theme::{Section, T, TARGET, TOOL_BUTTON, TOOL_ICON, Type, section, text, to_color32, with_type};
 use anima_engine::doc::{
     ColorEffect, ColorStyle, ElementKind, LibraryItem, LineType, MAX_PATH_OFFSET, Paint, Rgba, SymbolKind, TextKind, evaluate_layer_elements,
 };
@@ -499,75 +499,39 @@ pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
     });
 }
 
-pub fn status_bar(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal_centered(|ui| {
-        let now = ui.input(|i| i.time);
-        // Readouts from the right first; the message takes the rest and is cut short (whole on
-        // hover) rather than running under them. Narrow windows and large interface scales drop
-        // the render and cache diagnostics before the message.
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let wide = ui.available_width() >= 1000.0;
-            let small = |t: String| text(Type::Data, t).color(T.text_faint);
-            ui.label(small(tr!("undo {steps} · {size} MB", steps = app.s.history().undo_len(), size = format!("{:.1}", app.s.history().bytes() as f32 / (1024.0 * 1024.0)))));
-            ui.add_space(12.0);
-            // An assistant can edit this window (ADR 0104): always in view while that is so.
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(port) = crate::remote::port(app) {
-                ui.label(text(Type::Label, tr!("Remote control on (port {port})", port = port)).color(T.text_faint))
-                    .on_hover_text(tr!("An assistant can edit this document through a control port on this computer. Its edits appear here at once and undo like your own. Started with --control; close Ánima to turn it off."));
-                ui.add_space(12.0);
-            }
-            if let Some(a) = crate::autosave::status(app, now) {
-                ui.label(small(a)).on_hover_text(tr!("A recovery copy of your unsaved work. If Ánima closes unexpectedly, the next start offers it back."));
-                ui.add_space(12.0);
-            }
-            if wide {
-                if let Some((n, mb, hit)) = app.stage_cache.stats() {
-                    ui.label(small(tr!("cache {frames} fr · {size} MB · {hit}% hit", frames = n, size = format!("{mb:.0}"), hit = format!("{hit:.0}"))));
-                    ui.add_space(12.0);
+/// What the app has to say, as a pill over the bottom edge: the last action's message and, while
+/// an assistant can edit the window (ADR 0104), that it can. Nothing to say, nothing drawn.
+pub fn status_toast(app: &mut App, ctx: &egui::Context) {
+    let now = ctx.input(|i| i.time);
+    let message = app.status.as_ref().filter(|s| s.error || now - s.at < 8.0 || s.at == 0.0);
+    #[cfg(not(target_arch = "wasm32"))]
+    let port = crate::remote::port(app);
+    #[cfg(target_arch = "wasm32")]
+    let port: Option<u16> = None;
+    if message.is_none() && port.is_none() {
+        return;
+    }
+    let message = message.map(|s| (s.text.clone(), if s.error { T.error } else { T.ok }));
+    if message.is_some() {
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+    }
+    egui::Area::new(egui::Id::unique("status_toast")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -12.0)).show(ctx, |ui| {
+        egui::Frame::NONE.fill(T.panel_alt).corner_radius(16.0).inner_margin(egui::Margin::symmetric(14, 6)).show(ui, |ui| {
+            ui.set_max_width(640.0);
+            ui.horizontal(|ui| {
+                if let Some((line, colour)) = message {
+                    let r = ui.add(egui::Label::new(text(Type::Label, line).color(colour)).truncate());
+                    // Screen readers announce what an action did ("Deleted layer — Ctrl+Z to
+                    // undo") without moving focus (a polite live region).
+                    ui.ctx().accesskit_node_builder(r.id, |n| n.set_live(egui::accesskit::Live::Polite));
                 }
-                let (ready, needed) = app.stage_cache.ready;
-                let ms = format!("{:.1}", app.stage_cache.ms);
-                let line = match renderer_tag(app) {
-                    Some(renderer) => tr!("render {ms} ms · {renderer} · tiles {ready}/{needed}", ms = ms, renderer = renderer, ready = ready, needed = needed),
-                    None => tr!("render {ms} ms · tiles {ready}/{needed}", ms = ms, ready = ready, needed = needed),
-                };
-                ui.label(small(line));
-            }
-            if let Some(p) = app.cursor_stage {
-                ui.label(small(format!("x {:.0}  y {:.0}", p.x, p.y)));
-            }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let msg = app.status.as_ref().filter(|s| s.error || now - s.at < 8.0 || s.at == 0.0);
-                let (line, colour) = match msg {
-                    Some(s) => (s.text.as_str(), if s.error { T.error } else { T.ok }),
-                    None => (crate::i18n::t(app.tool.hint()), color(Type::Label)),
-                };
-                let r = ui.add(egui::Label::new(text(Type::Label, line).color(colour)).truncate());
-                // Screen readers announce what an action did ("Deleted layer — Ctrl+Z to undo")
-                // without moving focus (a polite live region).
-                ui.ctx().accesskit_node_builder(r.id, |n| n.set_live(egui::accesskit::Live::Polite));
+                if let Some(port) = port {
+                    ui.label(text(Type::Label, tr!("Remote control on (port {port})", port = port)).color(T.text_faint))
+                        .on_hover_text(tr!("An assistant can edit this document through a control port on this computer. Its edits appear here at once and undo like your own. Started with --control; close Ánima to turn it off."));
+                }
             });
         });
     });
-}
-
-/// Who draws the stage, when this build can draw it on the GPU (ADR 0019): "GPU", or "CPU"
-/// with what kept the GPU out.
-fn renderer_tag(app: &App) -> Option<String> {
-    use crate::gpu_stage::State;
-    if !crate::gpu_stage::AVAILABLE {
-        return None;
-    }
-    Some(match (app.stage_cache.gpu.state(), &app.stage_cache.drawn_by) {
-        (State::Starting, _) => tr!("GPU starting").into(),
-        (State::Failed(_), _) => tr!("CPU (GPU unavailable)").into(),
-        (State::Stopped { retry_at: Some(_), .. }, _) => tr!("CPU (GPU stopped; trying again soon)").into(),
-        (State::Stopped { retry_at: None, .. }, _) => tr!("CPU (GPU stopped)").into(),
-        (State::Running { .. }, Some((true, _))) => "GPU".into(), // i18n-exempt: renderer name
-        (State::Running { .. }, Some((false, Some(why)))) => tr!("CPU for {reason}", reason = crate::i18n::t_dyn(why)),
-        _ => "CPU".into(), // i18n-exempt: renderer name
-    })
 }
 
 // ----- right dock ---------------------------------------------------------------------------

@@ -321,15 +321,6 @@ pub fn ago(secs: u64) -> String {
     }
 }
 
-/// The status-bar readout: when the open work was last copied, while it is unsaved.
-pub fn status(app: &App, now: f64) -> Option<String> {
-    if !app.s.is_dirty() || !app.prefs.autosave {
-        return None;
-    }
-    let at = app.recovery.last_copy_at?;
-    Some(tr!("autosaved {when}", when = ago((now - at).max(0.0) as u64)))
-}
-
 /// Two made-up left-behind documents, for `--open recovery` screenshots.
 pub fn sample_entries() -> Vec<Entry> {
     let now = recovery::now_secs();

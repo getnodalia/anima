@@ -4868,7 +4868,6 @@ impl App {
             st.at = ctx.input(|i| i.time);
         }
 
-        let bar = |fill| egui::Frame::NONE.fill(fill).inner_margin(egui::Margin::symmetric(8, 2));
         crate::drop::begin_frame(self);
         // The window colour: the frame around the islands (NDL).
         ui.painter().rect_filled(ui.max_rect(), 0.0, T.chrome);
@@ -4878,7 +4877,6 @@ impl App {
         });
         // Floating windows stay below the top bar (crate::windows).
         crate::windows::set_work_area(&ctx, top.response.rect.max.y);
-        egui::Panel::bottom("status_bar").exact_size(28.0).frame(bar(T.chrome)).show(ui, |ui| panels::status_bar(self, ui));
         #[cfg(not(target_arch = "wasm32"))]
         self.assistant_panel(ui);
         // Islands sit a gap from the window's sides: half from here, half from their own margin.
@@ -4894,6 +4892,7 @@ impl App {
             self.workspace(&mut ui);
         }
         crate::titlebar::resize_zones(self, &mut ui);
+        panels::status_toast(self, &ctx);
         self.windows(&ctx);
     }
 

@@ -702,6 +702,8 @@ fn click_everything(what: &str, setup: impl FnOnce(&mut crate::app::App, &egui::
         // Installed font families, and languages, are listed by their own names.
         let mut fonts: BTreeSet<String> = app.system_fonts.as_ref().map(|f| f.families.iter().cloned().collect()).unwrap_or_default();
         fonts.extend(offered().into_iter().map(|(_, name)| name.to_string()));
+        // The document's own font lists (Find and Replace) name the engine's families.
+        fonts.extend(app.font_families.iter().flatten().cloned());
         found.extend(plain_names(what, &app, nodes.clone()).into_iter().filter(|f| !fonts.iter().any(|name| f.ends_with(&format!("{name:?}")))));
     }
     found.sort();
