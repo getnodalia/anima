@@ -617,7 +617,7 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
             };
             if let Some(_a) = area {
                 let picture_rect = Rect::from_min_size(r.min, vec2(r.width(), r.height() - 24.0));
-                let fill = if resp.hovered() { T.hover } else { T.field };
+                let fill = if resp.hovered() { T.hover } else { T.chrome };
                 ui.painter().rect_filled(picture_rect, 12.0, fill);
                 if let LibraryEntry::Item(item) = row.entry {
                     let ctx = ui.ctx().clone();
