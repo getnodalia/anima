@@ -1,16 +1,18 @@
 //! The start screen (ADR 0059): what Ánima shows when it starts without a document to open,
-//! as Animate's Home screen does. New with stage-size presets (and a custom size), Open, the
-//! recent files with their pictures, the sample animation, and the templates (ADR 0065: built-in
-//! and the user's own; File › New from Template opens the screen on them). It takes the place of the
-//! workspace, never sits over it as a dialog: the menus keep working, Esc goes back to the
-//! document, and New, Open or a recent file dismisses it once the document is there.
+//! as Animate's Home screen does. Stage-size presets drawn as blank sheets (and a custom size),
+//! Open, the recent files with their pictures, the sample animation, and the templates (ADR 0065:
+//! built-in and the user's own; File › New from Template opens the screen on them). It takes the
+//! place of the workspace, never sits over it as a dialog: the menus keep working, Esc goes back
+//! to the document, and New, Open or a recent file dismisses it once the document is there.
 
-use crate::a11y::{self, Named};
+use crate::a11y::Named;
 use crate::app::App;
-use crate::icons::{self, Icon};
-use crate::theme::{T, TARGET, Type, color, font, text};
-use egui::{Align2, Rect, Role, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use crate::theme::{TARGET, Type, form_row, text};
+use egui::{Align2, Vec2, vec2};
+use nodalia_theme::creator_start as home;
+use nodalia_theme::shell;
 use serde_json::json;
+use std::sync::LazyLock;
 
 /// A New preset: its name (English, translated where drawn), stage width and height.
 pub struct Preset {
@@ -30,19 +32,27 @@ pub const PRESETS: [Preset; 4] = [
 /// The frame rates offered for a new document.
 pub const RATES: [f32; 5] = [12.0, 24.0, 25.0, 30.0, 60.0];
 
-/// What the start screen holds between frames: the custom size being typed.
+/// The shelves of the tray: recent files, then templates.
+const RECENT: usize = 0;
+const TEMPLATE_SHELF: usize = 1;
+
+/// What the start screen holds between frames.
 pub struct StartScreen {
     pub width: u32,
     pub height: u32,
     pub fps: f32,
-    /// Opened from File › New from Template: scroll to the templates once.
+    /// Opened from File › New from Template: show the templates once.
     pub show_templates: bool,
+    /// The custom size dialog is open.
+    pub custom: bool,
+    /// Which shelf of the tray is shown.
+    pub home: home::State,
 }
 
 impl Default for StartScreen {
     fn default() -> Self {
         let d = anima_engine::doc::Stage::default();
-        StartScreen { width: d.width, height: d.height, fps: d.fps, show_templates: false }
+        StartScreen { width: d.width, height: d.height, fps: d.fps, show_templates: false, custom: false, home: home::State::default() }
     }
 }
 
@@ -56,242 +66,206 @@ pub fn open(app: &mut App) {
     app.playing = false;
     app.start = Some(StartScreen { fps: app.s.doc.stage.fps, ..StartScreen::default() });
     crate::templates::rescan(app);
-    app.status_ok(tr!("Pick a size to start a new animation, or open one you made. Esc goes back to the document."));
+    // The Home speaks for itself: an earlier message about the document would sit over the tray.
+    app.status = None;
 }
 
-/// The start screen in the space the workspace normally takes: the creator suite's Home (NDL),
-/// with New file, Open… and the user guide in its rail and the presets, recent files and
-/// templates on its page.
+/// The Home's colours for the palette in use.
+fn style() -> shell::Style {
+    let mode = crate::theme::ndl_mode();
+    let mut colors = shell::Colors::new(mode != nodalia_theme::Mode::Light, nodalia_theme::Accent::Anima);
+    // The Home sits in the app's window: the same colour, with no frame around it.
+    let chrome = crate::theme::T.chrome;
+    colors.bg = nodalia_theme::Rgba::new(chrome.r(), chrome.g(), chrome.b(), 255);
+    if mode == nodalia_theme::Mode::DarkHc {
+        let p = crate::theme::ndl_palette();
+        (colors.text, colors.accent, colors.on_accent) = (p.text_primary, p.accent_default, p.text_on_accent);
+    }
+    shell::Style::new(colors).strong_family(crate::theme::semibold())
+}
+
+/// The Home's words. In the pseudo-locale they go through it like the rest of the interface.
+fn words() -> &'static home::Words {
+    static PSEUDO: LazyLock<home::Words> = LazyLock::new(|| home::words("en").map(|s| Box::leak(crate::i18n::pseudo::transform(s).into_boxed_str())));
+    if crate::i18n::code() == crate::i18n::PSEUDO { &PSEUDO } else { home::words(crate::i18n::code()) }
+}
+
+/// A recent file as the tray shows it.
+struct Recent {
+    index: usize,
+    title: String,
+    detail: &'static str,
+    badge: &'static str,
+    path: String,
+    picture: Option<(egui::TextureId, Vec2)>,
+    menu: [&'static str; 2],
+    missing: bool,
+}
+
+fn recents(app: &mut App, ctx: &egui::Context) -> Vec<Recent> {
+    crate::recent::entries(app)
+        .into_iter()
+        .map(|(index, e, missing)| Recent {
+            index,
+            title: crate::recent::display_name(&e.path),
+            // Empty: the Home says how long ago the file changed.
+            detail: if missing { tr!("Missing") } else { "" },
+            badge: if e.pinned { tr!("Pinned") } else { "" },
+            path: e.path.display().to_string(),
+            picture: (!missing).then(|| app.thumbs.get(ctx, &e.path)).flatten().map(|t| (t.id(), t.size_vec2())),
+            menu: [if e.pinned { tr!("Unpin") } else { tr!("Pin") }, tr!("Remove")],
+            missing,
+        })
+        .collect()
+}
+
+/// The start screen in the space the workspace normally takes: the Creator Home (NDL), with the
+/// presets as blank sheets and the recent files and templates on its tray.
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !app.modal_open() {
-        app.start = None;
+    if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !app.modal_open() && !egui::Popup::is_any_open(ui.ctx()) {
+        match app.start.as_mut() {
+            Some(st) if st.custom => st.custom = false,
+            _ => app.start = None,
+        }
         return;
     }
     let ctx = ui.ctx().clone();
-    let look = crate::theme::creator();
-    let links = [nodalia_theme::creator::home::Link { icon: "globe", label: tr!("Website"), url: "https://getnodalia.com/anima" }];
-    let rail = nodalia_theme::creator::home::Rail {
-        new_file: tr!("New file"),
-        open: tr!("Open…"),
-        home: tr!("Home"),
-        learn: Some(tr!("User guide")),
-        links: &links,
-    };
-    let mark = |p: &egui::Painter, r: Rect| {
-        if let Some(mark) = crate::app::app_mark(p.ctx(), r.width()) {
-            p.image(mark.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
-        }
-    };
-    let rect = ui.max_rect();
-    let picked = nodalia_theme::creator::home::view(ui, &look, rect, "Ánima", &mark, &rail, |ui| {
-        let width = ui.available_width().min(1120.0);
-        ui.set_width(width);
-        new_section(app, ui, &look);
-        ui.add_space(24.0);
-        open_section(app, ui, &ctx, &look);
-        ui.add_space(24.0);
-        let head = crate::templates::section(app, ui, &ctx);
-        if let Some(st) = app.start.as_mut().filter(|s| s.show_templates) {
-            st.show_templates = false;
-            ui.scroll_to_rect(head, Some(egui::Align::TOP));
-        }
-        ui.add_space(16.0);
-        footer(app, ui);
-    });
-    use nodalia_theme::creator::home::Pick;
-    match picked {
-        Some(Pick::NewFile) => {
-            let st = app.start.as_ref().map_or_else(StartScreen::default, |s| StartScreen { show_templates: false, ..*s });
-            app.request("file.new", new_params(st.width, st.height, st.fps));
-        }
-        Some(Pick::Open) => app.invoke("file.open"),
-        Some(Pick::Home) => app.start = None,
-        Some(Pick::Learn) => app.open_user_guide(),
-        Some(Pick::Link(_)) => ctx.open_url(egui::OpenUrl::new_tab("https://getnodalia.com/anima")),
-        None => {}
+    let recent = recents(app, &ctx);
+    let templates = crate::templates::cards(app, &ctx);
+    let Some(st) = app.start.as_mut() else { return };
+    if std::mem::take(&mut st.show_templates) {
+        st.home.shelf = TEMPLATE_SHELF;
+        st.home.all = true;
     }
-}
+    let mut state = std::mem::take(&mut st.home);
 
-/// A preset tile: the stage's shape drawn to scale, its name and size.
-fn tile(ui: &mut egui::Ui, name: &str, w: u32, h: u32) -> egui::Response {
-    let size = vec2(118.0, 112.0);
-    let (r, resp) = ui.allocate_exact_size(size, Sense::click());
-    let size_text = format!("{w} × {h}");
-    a11y::control(ui, &resp, Role::Button, &tr!("New {name}, {size}", name = name, size = size_text), None);
-    let p = ui.painter();
-    let hot = resp.hovered() || resp.has_focus();
-    p.rect_filled(r, T.rc(), if hot { T.hover } else { T.panel_alt });
-    p.rect_stroke(r, T.rc(), Stroke::new(1.0, if hot { T.accent } else { T.border }), StrokeKind::Inside);
-    // The stage's aspect, in a 64-point box.
-    let box_ = Rect::from_center_size(pos2(r.center().x, r.top() + 38.0), vec2(64.0, 52.0));
-    let aspect = w.max(1) as f32 / h.max(1) as f32;
-    let shape =
-        if aspect >= box_.width() / box_.height() { vec2(box_.width(), box_.width() / aspect) } else { vec2(box_.height() * aspect, box_.height()) };
-    p.rect_filled(Rect::from_center_size(box_.center(), shape), crate::theme::SQUARE, T.text_faint);
-    p.text(pos2(r.center().x, r.bottom() - 34.0), Align2::CENTER_CENTER, name, font(Type::Label), color(Type::Body));
-    p.text(pos2(r.center().x, r.bottom() - 16.0), Align2::CENTER_CENTER, size_text, font(Type::DataSmall), T.text_dim);
-    a11y::focus_ring(ui, &resp);
-    resp
-}
+    let sizes: Vec<String> = PRESETS.iter().map(|p| format!("{} × {}", p.width, p.height)).collect();
+    let sheets: Vec<home::Sheet> =
+        PRESETS.iter().zip(&sizes).map(|(p, size)| home::Sheet { name: crate::i18n::t(p.name), detail: size, size: (p.width, p.height) }).collect();
+    let recent_cards: Vec<home::Work> = recent
+        .iter()
+        .map(|r| home::Work {
+            title: &r.title,
+            detail: r.detail,
+            badge: r.badge,
+            path: &r.path,
+            thumb: r.picture,
+            // A missing file can only be taken off the list.
+            menu: if r.missing { &r.menu[1..] } else { &r.menu },
+            missing: r.missing,
+            ..home::Work::default()
+        })
+        .collect();
+    let delete = [tr!("Delete")];
+    let template_cards: Vec<home::Work> = templates
+        .iter()
+        .map(|t| home::Work {
+            title: &t.title,
+            detail: &t.category,
+            thumb: t.picture,
+            menu: if t.delete.is_some() { &delete } else { &[] },
+            ..home::Work::default()
+        })
+        .collect();
+    let shelves = [
+        home::Shelf { title: "", works: &recent_cards, empty: tr!("Documents you open or save show here, with a picture of their first frame.") },
+        home::Shelf { title: tr!("Templates"), works: &template_cards, empty: "" },
+    ];
+    let extras = [tr!("Sample animation")];
+    let page = home::Home { words: words(), kind: home::Kind::Animation, sheets: &sheets, custom: true, shelves: &shelves, extras: &extras };
+    let rect = ui.max_rect();
+    let picked = home::view(ui, &style(), nodalia_theme::Accent::Anima, rect, &page, &mut state);
 
-fn new_section(app: &mut App, ui: &mut egui::Ui, look: &nodalia_theme::creator::Look) {
-    nodalia_theme::creator::home::section_heading(ui, look, tr!("Quickly start a new animation"));
-    ui.add_space(10.0);
-    let fps = app.start.as_ref().map_or(24.0, |s| s.fps);
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-        for p in &PRESETS {
-            if tile(ui, crate::i18n::t(p.name), p.width, p.height).clicked() {
+    let Some(st) = app.start.as_mut() else { return };
+    st.home = state;
+    let fps = st.fps;
+    match picked {
+        Some(home::Pick::Sheet(i)) => {
+            if let Some(p) = PRESETS.get(i) {
                 app.request("file.new", new_params(p.width, p.height, fps));
             }
         }
-    });
-    ui.add_space(12.0);
-    ui.label(text(Type::Label, tr!("Custom size")));
-    let Some(st) = app.start.as_mut() else { return };
+        Some(home::Pick::Custom) => st.custom = true,
+        Some(home::Pick::Open) => app.invoke("file.open"),
+        Some(home::Pick::Extra(_)) => app.request("file.new_sample", json!({})),
+        Some(home::Pick::Work { shelf: RECENT, index }) => {
+            if let Some(r) = recent.get(index) {
+                app.request("file.open_recent", json!({"index": r.index}));
+            }
+        }
+        Some(home::Pick::Work { index, .. }) => {
+            if let Some(t) = templates.get(index) {
+                app.request("file.new_from_template", t.params.clone());
+            }
+        }
+        Some(home::Pick::Menu { shelf: RECENT, index, item }) => {
+            if let Some(r) = recent.get(index) {
+                // The rows are Pin and Remove; a missing file has only the second.
+                let id = if item == 0 && !r.missing { "prefs.recent_pin" } else { "prefs.recent_remove" };
+                crate::recent::open_or_run(app, id, json!({"index": r.index}));
+            }
+        }
+        Some(home::Pick::Menu { index, .. }) => {
+            if let Some(params) = templates.get(index).and_then(|t| t.delete.clone()) {
+                app.request("file.delete_template", params);
+            }
+        }
+        None => {}
+    }
+    custom_size(app, &ctx);
+}
+
+/// The dialog of the sheet of one's own size.
+fn custom_size(app: &mut App, ctx: &egui::Context) {
+    let Some(st) = app.start.as_mut().filter(|s| s.custom) else { return };
     let max = anima_engine::doc::MAX_STAGE_EDGE;
-    let mut create = false;
-    ui.horizontal(|ui| {
-        ui.add(egui::DragValue::new(&mut st.width).range(1..=max).suffix(" px")).named(tr!("Custom width")); // i18n-exempt: a unit
-        ui.label(text(Type::Data, "×")); // i18n-exempt: a symbol
-        ui.add(egui::DragValue::new(&mut st.height).range(1..=max).suffix(" px")).named(tr!("Custom height")); // i18n-exempt: a unit
-        ui.add_space(8.0);
-        egui::ComboBox::from_id_salt("start_fps")
-            .selected_text(text(Type::Data, tr!("{fps} fps", fps = st.fps)))
-            .show_ui(ui, |ui| {
-                for r in RATES {
-                    ui.selectable_value(&mut st.fps, r, text(Type::Data, tr!("{fps} fps", fps = r)));
-                }
-            })
-            .response
-            .set_name(tr!("Frame rate"));
-        ui.add_space(8.0);
-        create = ui.add(egui::Button::new(tr!("Create")).min_size(vec2(0.0, TARGET))).clicked();
-    });
-    ui.label(text(Type::Caption, tr!("The frame rate is for every new document made here. Change the size later in Modify › Document Settings.")));
+    let (mut create, mut close) = (false, false);
+    crate::windows::new(ctx, tr!("Custom size"))
+        // NDL: its own header (the title and the round close button) instead of egui's title bar.
+        .title_bar(false)
+        .id(egui::Id::unique("start_custom_size"))
+        .collapsible(false)
+        .resizable(false)
+        .anchor(Align2::CENTER_CENTER, [0.0, -40.0])
+        .show(ctx, |ui| {
+            close = crate::theme::dialog_header(ui, Some(tr!("Custom size")));
+            ui.set_width(320.0);
+            form_row(ui, LABEL_WIDTH, tr!("Width"), |ui| {
+                ui.add(egui::DragValue::new(&mut st.width).range(1..=max).suffix(" px")).named(tr!("Custom width")); // i18n-exempt: a unit
+            });
+            form_row(ui, LABEL_WIDTH, tr!("Height"), |ui| {
+                ui.add(egui::DragValue::new(&mut st.height).range(1..=max).suffix(" px")).named(tr!("Custom height")); // i18n-exempt: a unit
+            });
+            form_row(ui, LABEL_WIDTH, tr!("Frame rate"), |ui| {
+                egui::ComboBox::from_id_salt("start_fps")
+                    .selected_text(text(Type::Data, tr!("{fps} fps", fps = st.fps)))
+                    .show_ui(ui, |ui| {
+                        for r in RATES {
+                            ui.selectable_value(&mut st.fps, r, text(Type::Data, tr!("{fps} fps", fps = r)));
+                        }
+                    })
+                    .response
+                    .set_name(tr!("Frame rate"));
+            });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                create =
+                    ui.add(egui::Button::new(tr!("Create")).min_size(vec2(96.0, TARGET))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+                close |= ui.add(egui::Button::new(tr!("Cancel")).min_size(vec2(0.0, TARGET))).clicked();
+            });
+        });
     let (w, h, f) = (st.width, st.height, st.fps);
+    if close {
+        st.custom = false;
+    }
     if create {
+        st.custom = false;
         app.request("file.new", new_params(w, h, f));
     }
 }
 
-fn open_section(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, look: &nodalia_theme::creator::Look) {
-    ui.horizontal(|ui| {
-        if ui
-            .add(egui::Button::new(tr!("Sample animation")).min_size(vec2(0.0, TARGET)))
-            .on_hover_text(tr!("A short animation to look at and take apart"))
-            .clicked()
-        {
-            app.request("file.new_sample", json!({}));
-        }
-    });
-    ui.label(text(Type::Caption, tr!("Open… also opens Animate .fla and .xfl files. Or drop a document anywhere on this window.")));
-    ui.add_space(24.0);
-    nodalia_theme::creator::home::section_heading(ui, look, tr!("Recent files"));
-    ui.add_space(10.0);
-    let list = crate::recent::entries(app);
-    if list.is_empty() {
-        ui.label(text(Type::Caption, tr!("Documents you open or save show here, with a picture of their first frame.")));
-        return;
-    }
-    let mut act: Option<(&'static str, serde_json::Value)> = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-        for (i, e, missing) in &list {
-            card(app, ui, ctx, *i, e, *missing, &mut act);
-        }
-    });
-    if let Some((id, params)) = act {
-        crate::recent::open_or_run(app, id, params);
-    }
-}
-
-/// A recent file: its picture, name and folder. A click opens it; a missing file is dimmed with
-/// Remove; Pin keeps it first.
-fn card(
-    app: &mut App,
-    ui: &mut egui::Ui,
-    ctx: &egui::Context,
-    i: usize,
-    e: &anima_engine::cmds_recent::RecentFile,
-    missing: bool,
-    act: &mut Option<(&'static str, serde_json::Value)>,
-) {
-    let thumb = Vec2::new(anima_engine::cmds_recent::THUMB_W as f32 * 0.66, anima_engine::cmds_recent::THUMB_H as f32 * 0.66);
-    let name = crate::recent::display_name(&e.path);
-    ui.vertical(|ui| {
-        ui.set_width(thumb.x);
-        let (r, resp) = ui.allocate_exact_size(thumb, if missing { Sense::hover() } else { Sense::click() });
-        let label = if missing {
-            tr!("{name}, missing", name = name)
-        } else if e.pinned {
-            tr!("Open {name}, pinned", name = name)
-        } else {
-            tr!("Open {name}", name = name)
-        };
-        a11y::control(ui, &resp, Role::Button, &label, None);
-        let hot = !missing && (resp.hovered() || resp.has_focus());
-        let p = ui.painter();
-        p.rect_filled(r, T.rc(), T.panel_alt);
-        match (!missing).then(|| app.thumbs.get(ctx, &e.path)).flatten() {
-            Some(tex) => {
-                let s = tex.size_vec2();
-                let fit = (r.width() / s.x.max(1.0)).min(r.height() / s.y.max(1.0));
-                let img = Rect::from_center_size(r.center(), s * fit);
-                p.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
-            }
-            None => icons::paint(p, Rect::from_center_size(r.center(), vec2(28.0, 28.0)), Icon::Image, T.text_faint),
-        }
-        p.rect_stroke(r, T.rc(), Stroke::new(if hot { 1.5 } else { 1.0 }, if hot { T.accent } else { T.border }), StrokeKind::Inside);
-        a11y::focus_ring(ui, &resp);
-        let tip = e.path.display().to_string();
-        let resp = if missing { resp.on_hover_text(tr!("{path} is no longer there", path = tip)) } else { resp.on_hover_text(tip) };
-        if resp.clicked() {
-            *act = Some(("file.open_recent", json!({"index": i})));
-        }
-        let c = if missing { T.text_dim } else { color(Type::Body) };
-        ui.add(egui::Label::new(text(Type::Body, name.clone()).color(c)).truncate());
-        ui.horizontal(|ui| {
-            let note = if missing {
-                tr!("Missing").to_string()
-            } else if e.pinned {
-                tr!("Pinned").to_string()
-            } else {
-                crate::recent::folder_name(&e.path)
-            };
-            ui.add(egui::Label::new(text(if missing || e.pinned { Type::Caption } else { Type::Path }, note).color(T.text_dim)).truncate());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if missing {
-                    if ui.small_button(tr!("Remove")).on_hover_text(tr!("Take it off the list")).clicked() {
-                        *act = Some(("prefs.recent_remove", json!({"index": i})));
-                    }
-                } else if ui
-                    .small_button(if e.pinned { tr!("Unpin") } else { tr!("Pin") })
-                    .on_hover_text(if e.pinned { tr!("Let it move down the list again") } else { tr!("Keep it at the top of the list") })
-                    .clicked()
-                {
-                    *act = Some(("prefs.recent_pin", json!({"index": i})));
-                }
-            });
-        });
-    });
-}
-
-fn footer(app: &mut App, ui: &mut egui::Ui) {
-    ui.separator();
-    ui.horizontal(|ui| {
-        let mut on = app.prefs.start_screen;
-        if crate::theme::checkbox(ui, &mut on, tr!("Show this screen when Ánima starts")).changed() {
-            let mut p = app.prefs.clone();
-            p.start_screen = on;
-            let ctx = ui.ctx().clone();
-            app.set_prefs(&ctx, p);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(text(Type::Caption, tr!("File › Start Screen brings it back")));
-        });
-    });
-}
+/// The custom size dialog's labels.
+const LABEL_WIDTH: f32 = 120.0;
 
 #[cfg(test)]
 mod tests {
@@ -353,5 +327,38 @@ mod tests {
         out.textures_delta.clear();
         assert!(app.start.is_none());
         assert!(app.s.is_dirty(), "the work is still there");
+    }
+
+    fn key(ctx: &egui::Context, app: &mut App, key: egui::Key) {
+        let input = egui::RawInput {
+            events: vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }],
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.frame(ui));
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn new_from_template_opens_on_every_template() {
+        let (mut app, ctx) = app();
+        app.invoke("file.new_from_template");
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| app.frame(ui));
+        out.textures_delta.clear();
+        let st = app.start.as_ref().unwrap();
+        assert_eq!((st.home.shelf, st.home.all), (TEMPLATE_SHELF, true));
+        let cards = crate::templates::cards(&mut app, &ctx);
+        assert_eq!(cards.len(), app.templates.user.len() + anima_engine::doc::templates::TEMPLATES.len());
+        assert!(cards.iter().skip(app.templates.user.len()).all(|c| c.delete.is_none() && c.picture.is_some()), "built-in ones stay");
+    }
+
+    #[test]
+    fn esc_closes_the_custom_size_before_the_start_screen() {
+        let (mut app, ctx) = app();
+        crate::start::open(&mut app);
+        app.start.as_mut().unwrap().custom = true;
+        key(&ctx, &mut app, egui::Key::Escape);
+        assert!(app.start.as_ref().is_some_and(|s| !s.custom), "the dialog closes and the screen stays");
+        key(&ctx, &mut app, egui::Key::Escape);
+        assert!(app.start.is_none());
     }
 }

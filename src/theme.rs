@@ -674,7 +674,7 @@ pub enum Type {
 }
 
 /// The face of titles and headings: Arco semibold.
-fn semibold() -> egui::FontFamily {
+pub(crate) fn semibold() -> egui::FontFamily {
     egui::FontFamily::Name("semibold".into())
 }
 

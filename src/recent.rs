@@ -90,11 +90,6 @@ pub fn display_name(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// The name of the folder it is in.
-pub fn folder_name(path: &Path) -> String {
-    path.parent().and_then(Path::file_name).map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-}
-
 /// The recent files with whether each is still there.
 pub fn entries(app: &App) -> Vec<(usize, RecentFile, bool)> {
     app.s.recent.entries().iter().enumerate().map(|(i, e)| (i, e.clone(), !cmds_recent::exists(&e.path))).collect()
