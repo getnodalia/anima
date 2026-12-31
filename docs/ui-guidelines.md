@@ -7,9 +7,16 @@ typography in `Type`. Panels never hard-code colours, font families or font size
 
 ## 1. Layout
 
-The layout is familiar to animators: **tools** on the left, **stage** in the centre over a darker
-pasteboard, **timeline** at the bottom, **Properties / Library / History** docked on the right,
-menu bar and edit bar on top, and a status bar at the bottom.
+The layout is familiar to animators: the **stage** in the centre with its **tools** in a capsule on
+top and its play controls and zoom under it, the **timeline** below, the **Library** on the left and
+**Properties** on the right. One bar on top holds the document's name, its scenes and the workspaces;
+in a narrow window the scenes move to a row of their own.
+
+* Panels are islands on the window. An island has one tone: no bands, rules or outlined buttons
+  inside it. Controls are one tone up, hovers another.
+* The shown tab is its panel's title. The other tabs of the group stay quiet beside it.
+* In the timeline, a span is a capsule in its layer's colour: full while it tweens, faded while it
+  holds, grey when empty.
 
 * The most frequent actions are one click away (timeline header buttons, panel buttons) **and**
   one key away (registry shortcuts). Everything is reachable from the command palette (Ctrl+K).
@@ -23,8 +30,8 @@ Two families, chosen by **what the text is**, not by where it sits:
 
 | Role (`theme::Type`) | Family | Use for | Examples |
 |---|---|---|---|
-| `Title` | proportional 17 | Dialog titles | "Delete layer?" |
-| `Heading` | proportional 12.5, bold, sentence case | Panel/section names | Properties, Timeline, Library |
+| `Title` | proportional 17, semibold | Dialog titles | "Delete layer?" |
+| `Heading` | proportional 13.5, semibold, sentence case | Panel/section names | Properties, Timeline, Library |
 | `Body` | proportional 13 | Names, list items, menu items, buttons | layer and symbol names |
 | `Label` | proportional 12 | Field labels, status messages | "Position", "Saved…" |
 | `Caption` | proportional 11 | Hints, explanations, footnotes | "Enter confirms · Esc cancels" |

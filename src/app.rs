@@ -4874,10 +4874,11 @@ impl App {
         crate::drop::begin_frame(self);
         // The window colour: the frame around the islands (NDL).
         ui.painter().rect_filled(ui.max_rect(), 0.0, T.chrome);
-        let top = egui::Panel::top("top_bar").exact_size(crate::header::HEIGHT).frame(egui::Frame::NONE).show(ui, |ui| {
+        let top = egui::Panel::top("top_bar").exact_size(crate::header::HEIGHT).show_separator_line(false).frame(egui::Frame::NONE).show(ui, |ui| {
             let r = ui.max_rect();
-            crate::header::show(self, ui, r);
+            crate::header::show(self, ui, r)
         });
+        let scenes_shown = top.inner;
         // Floating windows stay below the top bar (crate::windows).
         crate::windows::set_work_area(&ctx, top.response.rect.max.y);
         #[cfg(not(target_arch = "wasm32"))]
@@ -4892,18 +4893,24 @@ impl App {
             let margin = egui::Margin::same((crate::theme::ISLAND_GAP / 2.0) as i8);
             egui::CentralPanel::default().frame(egui::Frame::NONE.outer_margin(margin)).show(&mut ui, |ui| crate::start::show(self, ui));
         } else {
-            self.workspace(&mut ui);
+            self.workspace(&mut ui, scenes_shown);
         }
         crate::titlebar::resize_zones(self, &mut ui);
         panels::status_toast(self, &ctx);
         self.windows(&ctx);
     }
 
-    /// The editor's panels (ADR 0075): the edit bar and status bar, then the tools, the docks
-    /// and the stage.
-    fn workspace(&mut self, ui: &mut egui::Ui) {
-        let bar = egui::Frame::NONE.fill(T.chrome).inner_margin(egui::Margin::symmetric(8, 2));
-        egui::Panel::top("edit_bar").exact_size(theme::TARGET + 8.0).frame(bar).show(ui, |ui| panels::edit_bar(self, ui));
+    /// The editor's panels (ADR 0075): the scene's row when the top bar had no room for it, then
+    /// the tools, the docks and the stage.
+    fn workspace(&mut self, ui: &mut egui::Ui, scenes_shown: bool) {
+        if !scenes_shown {
+            let bar = egui::Frame::NONE.fill(T.chrome).inner_margin(egui::Margin::symmetric(8, 2));
+            egui::Panel::top("edit_bar")
+                .exact_size(theme::TARGET + 8.0)
+                .show_separator_line(false)
+                .frame(bar)
+                .show(ui, |ui| panels::edit_bar(self, ui));
+        }
         crate::dock_ui::workspace(self, ui);
     }
 

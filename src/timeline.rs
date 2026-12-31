@@ -117,6 +117,8 @@ fn row_at(h: &[f32], first: usize, dy: f32) -> usize {
 const TOGGLE: f32 = 24.0;
 /// Indent per folder or mask level in the layer list.
 const INDENT: f32 = 14.0;
+/// How far the rows stand from the island's edges.
+const ROW_INSET: f32 = 8.0;
 /// The selected-artwork square after a layer's name (points).
 const SEL_MARK: f32 = 7.0;
 
@@ -384,7 +386,7 @@ pub fn icon_button_wide(ui: &mut egui::Ui, tip: &str, on: Option<bool>, icon: Ic
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter().rect_filled(rect, T.rc(), bg);
+    ui.painter().rect_filled(rect, crate::theme::PILL_RADIUS, bg);
     icons::paint(
         ui.painter(),
         Rect::from_center_size(rect.center(), vec2(16.0, 16.0)),
@@ -424,6 +426,8 @@ pub fn stage_transport(app: &mut App, ui: &mut egui::Ui) {
     let mut mid = ui.new_child(
         egui::UiBuilder::new().max_rect(part(bar.left() + side, bar.width() - 2.0 * side)).layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
+    // Five buttons and their gaps fill TRANSPORT_W, so the play button is the bar's centre.
+    mid.spacing_mut().item_spacing.x = 8.0;
     // Named with the keys in effect (the user may have changed them).
     let step = |app: &mut App, ui: &mut egui::Ui, name: &str, id: &str, icon: Icon| {
         if icon_button(ui, &a11y::with_key(name, app.keymap.primary(id)), None, icon).clicked() {
@@ -439,6 +443,8 @@ pub fn stage_transport(app: &mut App, ui: &mut egui::Ui) {
     let out = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::right_to_left(egui::Align::Center)));
     let mut ui = out;
     ui.set_clip_rect(right.intersect(ui.clip_rect()));
+    ui.spacing_mut().item_spacing.x = 4.0;
+    crate::panels::zoom_control(app, &mut ui);
     camera_toggle(app, &mut ui);
     crate::onion::buttons(app, &mut ui);
     volume(app, &mut ui);
@@ -449,7 +455,7 @@ pub fn stage_transport(app: &mut App, ui: &mut egui::Ui) {
 }
 
 /// The width the five transport buttons take in the middle of the bar, play included.
-const TRANSPORT_W: f32 = 190.0;
+const TRANSPORT_W: f32 = 184.0;
 
 /// Play or stop: a solid disc, the one control the eye should find first.
 fn play_button(app: &mut App, ui: &mut egui::Ui) {
@@ -500,7 +506,7 @@ fn volume(app: &mut App, ui: &mut egui::Ui) {
             ui.spacing_mut().slider_width = VOLUME_W;
             // A capsule is at least twice as long as it is high: the default 26 pt would outgrow VOLUME_W.
             let slider = nodalia_theme::slider::Slider::new(&mut pct, 0.0..=100.0).step_by(1.0).show_value(false);
-            ui.add_enabled(!muted, slider.height(VOLUME_W / 2.0))
+            ui.add_enabled(!muted, slider.height(SMALL_SLIDER))
         })
         .inner
         .named(tr!("Playback volume"));
@@ -517,16 +523,28 @@ fn volume(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-/// The header's volume slider, in points: short, as the header is full (the islands take 16 pt of
-/// its width at the default window size, so every control in it is as narrow as it can be).
-const VOLUME_W: f32 = 40.0;
+/// The volume slider, in points: long enough to read as a slider, never as a switch.
+const VOLUME_W: f32 = 72.0;
+/// The height of the small sliders beside the play controls and under the frames.
+const SMALL_SLIDER: f32 = 16.0;
 
 /// The timeline header's tools, beside the dock's tabs (ADR 0075): transport, readouts, frame
 /// and tween buttons, `width` wide at most. What doesn't fit scrolls sideways (Shift+wheel) in
 /// a small window or at a large interface scale, instead of being cut off.
 pub fn header_tools(app: &mut App, ui: &mut egui::Ui, width: f32) {
-    let out = egui::ScrollArea::horizontal().id_salt("tl_header").max_width(width.max(40.0)).show(ui, |ui| ui.horizontal(|ui| header(app, ui)));
+    // At the row's right end, away from the tabs: as wide as they were last drawn.
+    let key = egui::Id::unique("tl_header_width");
+    let last = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(width);
+    ui.add_space((width - last).max(0.0));
+    let out = egui::ScrollArea::horizontal()
+        .id_salt("tl_header")
+        .max_width(width.max(40.0))
+        .show(ui, |ui| ui.horizontal(|ui| header(app, ui)).response.rect.width());
     app.tl_header_spill = out.content_size.x - out.inner_rect.width();
+    if (out.inner - last).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(key, out.inner));
+        ui.ctx().request_repaint();
+    }
 }
 
 /// The timeline panel's body: layers and frames (its header is in the dock's tab row).
@@ -652,9 +670,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     // ruler: numbers every `step` frames, chosen so labels never collide at any zoom
     let ruler = Rect::from_min_max(grid.left_top(), pos2(grid.right(), grid.top() + RULER_H));
-    painter.rect_filled(ruler, 0.0, T.panel_alt);
-    painter.rect_filled(Rect::from_min_max(body.left_top(), pos2(grid.left(), ruler.bottom())), 0.0, T.panel_alt);
-    painter.text(pos2(body.left() + 10.0, ruler.center().y), Align2::LEFT_CENTER, tr!("Layers"), font(Type::Heading), color(Type::Heading));
+    painter.text(pos2(body.left() + ROW_INSET + 8.0, ruler.center().y), Align2::LEFT_CENTER, tr!("Layers"), font(Type::Label), color(Type::Label));
     // The eye, the padlock and the square above the columns they head show, lock or outline
     // every layer at once, as in Animate (#422). Each shows its other face once every layer
     // is that way, and the next click brings them all back.
@@ -683,7 +699,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             if hover.is_some_and(|h| r.contains(h)) {
                 painter.rect_filled(r, T.rc(), T.hover);
             }
-            let tint = if away { T.text } else { T.text_dim };
+            let tint = if away { T.text } else { T.text_faint };
             let glyph = Rect::from_center_size(r.center(), vec2(15.0, 15.0));
             match salt {
                 "eye" => icons::paint(&painter, glyph, if away { Icon::EyeOff } else { Icon::Eye }, tint),
@@ -727,10 +743,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 gp.line_segment([pos2(x + 2.0, ruler.bottom() - 1.5), pos2(x + cell_w - 2.0, ruler.bottom() - 1.5)], Stroke::new(2.0, T.hit_area));
             }
         } else if n % step == 0 || n == 1 {
-            gp.line_segment([pos2(cx, ruler.bottom() - 6.0), pos2(cx, ruler.bottom())], Stroke::new(1.0, T.text_faint));
-            gp.text(pos2(cx, ruler.top() + 3.0), Align2::CENTER_TOP, n.to_string(), font(Type::DataSmall), color(Type::DataSmall));
-        } else if n % minor == 0 {
-            gp.line_segment([pos2(cx, ruler.bottom() - 3.0), pos2(cx, ruler.bottom())], Stroke::new(1.0, T.border));
+            gp.text(pos2(cx, ruler.center().y), Align2::CENTER_CENTER, n.to_string(), font(Type::DataSmall), color(Type::DataSmall));
+        } else if n % minor == 0 && cell_w >= 6.0 {
+            gp.circle_filled(pos2(cx, ruler.center().y), 1.0, T.border);
         }
     }
     let ruler_resp = ui.interact(ruler, ui.scope_id().with("ruler"), a11y::pointer_only());
@@ -784,19 +799,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         drop_rows.push((row, layer.id));
         let left = Rect::from_min_max(row.left_top(), pos2(grid.left(), row.bottom()));
         let is_active = layer.id == active;
-        painter.rect_filled(
-            left,
-            0.0,
-            if is_active {
-                T.accent_dim
-            } else if r % 2 == 0 {
-                T.panel
-            } else {
-                T.panel_alt
-            },
-        );
-        // The layer's colour as a full-height edge bar.
-        painter.rect_filled(Rect::from_min_size(left.left_top(), vec2(4.0, rh)), 0.0, to_color32(layer.color));
+        // The active layer's row is one soft capsule from its name to the end of its frames.
+        let near = ui.rect_contains_pointer(row);
+        if is_active {
+            painter.rect_filled(row.shrink2(vec2(ROW_INSET, 1.0)), T.rc(), T.row_active);
+        }
         // Layers are indented under the folders and masks that hold them. Folders carry a
         // disclosure chevron and a folder glyph; masks a stencil; masked layers its inside.
         let is_folder = layer.kind == LayerKind::Folder;
@@ -804,9 +811,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         let guided = layer.parent.is_some_and(|p| tl_now.layer(p).is_some_and(|m| m.kind == LayerKind::Guide));
         let hidden = !layer.visible || tl_now.hidden_by_folder(i);
         let name_color = if hidden { T.text_faint } else { T.text };
-        let type_icon =
-            |x: f32, icon: Icon| icons::paint(&painter, Rect::from_center_size(pos2(x, left.center().y), vec2(14.0, 14.0)), icon, name_color);
-        let x0 = left.left() + 12.0 + tl_now.depth(i) as f32 * INDENT;
+        // An ordinary layer shows its colour, the one its frames have; the others their kind.
+        let plain = layer.kind == LayerKind::Normal && !masked;
+        let type_icon = |x: f32, icon: Icon| {
+            let at = pos2(x, left.center().y);
+            if plain {
+                let c = to_color32(layer.color);
+                painter.circle_filled(at, 4.0, if hidden { c.gamma_multiply(0.45) } else { c });
+            } else {
+                icons::paint(&painter, Rect::from_center_size(at, vec2(14.0, 14.0)), icon, name_color);
+            }
+        };
+        let x0 = left.left() + ROW_INSET + 6.0 + tl_now.depth(i) as f32 * INDENT;
         let open = !app.tl_collapsed.contains(&layer.id);
         // Toggles and targets fit a short row.
         let tg = TOGGLE.min(base_h - 2.0);
@@ -835,8 +851,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         let has_selection = holding.contains(&layer.id);
         if has_selection {
             let sq = Rect::from_center_size(pos2(name_at.right() + 9.0, left.center().y), vec2(SEL_MARK, SEL_MARK));
-            painter.rect_filled(sq, 0.0, to_color32(layer.color));
-            painter.rect_stroke(sq, 0.0, Stroke::new(1.0, T.text), StrokeKind::Outside);
+            painter.circle(sq.center(), SEL_MARK * 0.5, T.panel, Stroke::new(1.5, T.accent));
         }
 
         // Onion / eye / lock / outline toggles, right to left from the outline square: square
@@ -860,13 +875,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
         }
         let c_on = T.text;
-        let c_off = T.text_faint;
+        let c_off = T.text_faint.gamma_multiply(0.7);
         // eye and lock (state shows in the glyph and its brightness)
         let glyph = |r: Rect| {
             let s = r.height().min(15.0);
             Rect::from_center_size(r.center(), vec2(s, s))
         };
-        icons::paint(&painter, glyph(eye), if layer.visible { Icon::Eye } else { Icon::EyeOff }, if layer.visible { c_on } else { c_off });
+        icons::paint(&painter, glyph(eye), if layer.visible { Icon::Eye } else { Icon::EyeOff }, if layer.visible { T.text_dim } else { c_off });
         icons::paint(&painter, glyph(lock), if layer.locked { Icon::Lock } else { Icon::Unlock }, if layer.locked { c_on } else { c_off });
         if let Some(sp) = speaker {
             icons::paint(
@@ -878,7 +893,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         // Onion skin for this layer (ADR 0061): bright while onion skin is on and draws it,
         // faint while onion skin is off, struck through when the layer is left out.
-        if let Some(ot) = onion_t {
+        // At rest it shows only where it says something: onion skin on, or this layer left out.
+        if let Some(ot) = onion_t.filter(|_| near || app.onion.ghosts || !layer.onion) {
             let g = glyph(ot);
             icons::paint(&painter, g, Icon::Onion, if layer.onion && app.onion.ghosts { c_on } else { c_off });
             if !layer.onion {
@@ -896,8 +912,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             painter.rect_filled(sw.shrink(2.0), 0.0, to_color32(layer.color));
         } else if layer.outline {
             painter.rect_stroke(sw, 0.0, Stroke::new(1.5, to_color32(layer.color)), StrokeKind::Inside);
-        } else {
-            painter.rect_filled(sw, 0.0, to_color32(layer.color));
+        } else if near {
+            painter.rect_filled(sw, 2.0, to_color32(layer.color));
         }
         let name_rect = Rect::from_min_max(left.left_top(), pos2(attach_t.or(speaker).or(onion_t).unwrap_or(eye).left() - 4.0, left.bottom()));
         // The name is the row's handle too: drag it to move the layer (#407). The camera stays
@@ -914,7 +930,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
         }
         if app.tl_layer_drag == Some(layer.id) {
-            painter.rect_filled(left, 0.0, T.accent.gamma_multiply(0.18));
+            painter.rect_filled(left.shrink2(vec2(ROW_INSET, 1.0)), T.rc(), T.accent.gamma_multiply(0.18));
         }
         // Screen readers hear the row as a selectable item, "Ball · layer", then its toggles.
         let name = &layer.name;
@@ -1000,7 +1016,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         let chip_r = ui.interact(chip, ui.scope_id().with(("lcolor", layer.id.0)), Sense::click());
         a11y::control(ui, &chip_r, Role::Button, &tr!("Colour of {name}", name = name), None);
         if chip_r.hovered() {
-            painter.rect_filled(Rect::from_min_size(left.left_top(), vec2(7.0, rh)), 0.0, to_color32(layer.color));
+            painter.rect_filled(Rect::from_center_size(chip.center(), vec2(4.0, rh - 8.0)), 2.0, to_color32(layer.color));
         }
         let chip_r = chip_r.on_hover_text(tr!("Layer colour: its outlines and its bar on the timeline"));
         let menu_id = egui::Id::unique(("layer_colour", layer.id.0));
@@ -1143,57 +1159,53 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         let cp = painter.with_clip_rect(cells);
         if is_folder {
             // A folder has no frames: its row is a plain band across the timeline.
-            cp.rect_filled(cells, 0.0, if is_active { T.row_active } else { T.panel_alt });
             let fr = ui.interact(cells, ui.scope_id().with(("fcells", layer.id.0)), Sense::click() - Sense::FOCUSABLE);
             a11y::control(ui, &fr, Role::Button, &tr!("{name} folder row", name = layer.name), None);
             if fr.clicked() && app.s.layer != layer.id {
                 app.run("layer.select", json!({"layer": layer.id.0}));
             }
-            painter.line_segment([row.left_bottom(), row.right_bottom()], Stroke::new(1.0, T.separator));
             continue;
         }
-        cp.rect_filled(cells, 0.0, if is_active { T.row_active } else { T.panel });
         for f in first..first + visible_cols + 1 {
             let x = x_of(f);
             if (f + 1) % 5 == 0 && cell_w >= 6.0 {
                 cp.rect_filled(Rect::from_min_size(pos2(x, y), vec2(cell_w, rh)), 0.0, T.cell_tint);
             }
-            // Cell lines thin out with the ruler when zoomed out, so rows never turn to hatching.
-            if (f + 1) % minor == 0 {
-                cp.line_segment([pos2(x + cell_w - 0.5, y), pos2(x + cell_w - 0.5, y + rh)], Stroke::new(1.0, T.separator));
-            }
         }
-        // Spans are solid square blocks, separated by a one-pixel gap rather than outlines:
-        // mint holds artwork, violet tweens, graphite is empty. Marks on them are ink.
+        // Spans are capsules in the layer's colour, a hair apart: full where they move (a tween),
+        // softened where they hold still, grey where they are empty. What kind of tween it is
+        // shows in its line: one for a classic tween, two for a shape tween, diamonds for motion.
+        let own = to_color32(layer.color);
+        let still = own.lerp_to_gamma(T.panel, 0.42);
         for (ki, k) in layer.keyframes.iter().enumerate() {
             if k.end() < first || k.start > first + visible_cols {
                 continue;
             }
             let x0 = x_of(k.start);
             let x1 = x_of(k.end());
-            let span = Rect::from_min_max(pos2(x0, y + 3.0), pos2(x1 - 1.0, y + rh - 3.0));
+            let span = Rect::from_min_max(pos2(x0 + 0.5, y + 4.0), pos2(x1 - 1.5, y + rh - 4.0));
             let next_adjacent = layer.keyframes.get(ki + 1).is_some_and(|n| n.start == k.end());
             let motion = k.motion.as_ref();
             let tweened = k.tween.is_some() && next_adjacent && motion.is_none();
             let empty = k.elements.is_empty();
-            let fill = if motion.is_some() {
-                T.tween_motion
-            } else if tweened {
-                if k.tween.as_ref().is_some_and(|t| t.kind == TweenKind::Shape) { T.tween_shape } else { T.tween }
+            let shape = k.tween.as_ref().is_some_and(|t| t.kind == TweenKind::Shape);
+            let fill = if motion.is_some() || tweened {
+                own
             } else if empty {
                 T.span_empty
             } else {
-                T.span
+                still
             };
-            let mark = if empty && !tweened { T.text } else { T.ink };
-            cp.rect_filled(span, 5.0, fill);
+            let fill = if hidden { fill.lerp_to_gamma(T.panel, 0.5) } else { fill };
+            let mark = if empty && motion.is_none() && !tweened { T.text } else { crate::theme::ink_on(own) };
+            cp.rect_filled(span, span.height().min(span.width()) * 0.5, fill);
             // A muted layer's waveform is faint (ADR 0039).
             let wave = if layer.muted {
                 T.text_faint
             } else if empty && !tweened {
                 T.waveform
             } else {
-                T.ink
+                mark
             };
             if let Some(fs) = &k.sound
                 && !waveform(&cp, &app.s.doc, fs, k, span, x0, cell_w, wave)
@@ -1213,21 +1225,22 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     let r = (cell_w * 0.35).clamp(2.5, 4.5) + if pinned { 1.0 } else { 0.0 };
                     cp.add(egui::Shape::convex_polygon(
                         vec![c + vec2(0.0, -r), c + vec2(r, 0.0), c + vec2(0.0, r), c + vec2(-r, 0.0)],
-                        T.ink,
+                        mark,
                         Stroke::NONE,
                     ));
                     if pinned {
-                        cp.circle_filled(c, r * 0.4, T.tween_motion);
+                        cp.circle_filled(c, r * 0.4, fill);
                     }
                 }
             } else if tweened && k.duration > 1 {
-                let end = pos2(x1 - cell_w * 0.5 - 4.0, kc.y);
-                cp.line_segment([kc + vec2(5.0, 0.0), end], Stroke::new(1.5, T.tween_line));
-                cp.add(egui::Shape::convex_polygon(
-                    vec![end + vec2(0.0, -3.5), end + vec2(5.0, 0.0), end + vec2(0.0, 3.5)],
-                    T.tween_line,
-                    Stroke::NONE,
-                ));
+                let end = pos2(x1 - (cell_w * 0.5).max(6.0) - 4.0, kc.y);
+                let line = Stroke::new(1.5, mark.gamma_multiply(0.45));
+                if end.x > kc.x + 10.0 {
+                    let rails: &[f32] = if shape { &[-2.5, 2.5] } else { &[0.0] };
+                    for dy in rails {
+                        cp.line_segment([kc + vec2(8.0, *dy), end + vec2(0.0, *dy)], line);
+                    }
+                }
             } else if k.tween.is_some() && motion.is_none() && !next_adjacent && k.duration > 1 {
                 // broken tween: dashed line
                 let mut x = kc.x + 6.0;
@@ -1235,14 +1248,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     cp.line_segment([pos2(x, kc.y), pos2((x + 3.0).min(x1 - 6.0), kc.y)], Stroke::new(1.5, mark));
                     x += 6.0;
                 }
-            } else if k.duration > 1 {
-                let er = Rect::from_center_size(pos2(x1 - cell_w * 0.5 - 1.0, kc.y + 2.0), vec2(5.0, 7.0));
-                cp.rect_stroke(er, 0.0, Stroke::new(1.2, mark), StrokeKind::Inside);
             }
             if empty {
-                cp.circle_stroke(kc, 3.5, Stroke::new(1.5, mark));
+                cp.circle_stroke(kc, 3.0, Stroke::new(1.5, mark.gamma_multiply(0.7)));
             } else {
-                cp.circle_filled(kc, 4.0, mark);
+                cp.circle_filled(kc, (cell_w * 0.4).clamp(2.0, 4.0), mark);
             }
             // Keyframes that run actions carry an "a" after the dot (Animate puts one there too).
             let after = if k.script.is_some() {
@@ -1261,8 +1271,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         {
             let (f0, f1) = sel.frames();
             let r = Rect::from_min_max(pos2(x_of(f0), y + 1.0), pos2(x_of(f1 + 1) - 1.0, y + rh - 1.0));
-            cp.rect_filled(r, SQUARE, T.selection.gamma_multiply(0.28));
-            cp.rect_stroke(r, SQUARE, Stroke::new(2.0, T.selection), StrokeKind::Inside);
+            cp.rect_filled(r, T.rc(), T.selection.gamma_multiply(0.28));
+            cp.rect_stroke(r, T.rc(), Stroke::new(2.0, T.selection), StrokeKind::Inside);
         }
         // Where a keyframe drag would drop them: shifted in time and, across rows, onto this row.
         if let (TlDrag::Move { by, rows_by, .. }, Some(sel)) = (app.tl_drag, app.frame_sel)
@@ -1274,7 +1284,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         {
             let (f0, f1) = sel.frames();
             let g = Rect::from_min_max(pos2(x_of(f0), y + 1.0), pos2(x_of(f1 + 1) - 1.0, y + rh - 1.0)).translate(vec2(by as f32 * cell_w, 0.0));
-            cp.rect_stroke(g, SQUARE, Stroke::new(2.0, T.text), StrokeKind::Inside);
+            cp.rect_stroke(g, T.rc(), Stroke::new(2.0, T.text), StrokeKind::Inside);
         }
         // Span length being dragged on this row: the new end line and its length readout.
         if let TlDrag::Span { layer: lid, start, end, to } = app.tl_drag
@@ -1601,7 +1611,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }
             }
         });
-        painter.line_segment([row.left_bottom(), row.right_bottom()], Stroke::new(1.0, T.separator));
     }
     // A layer dragged by its name (#407): a line shows where it will land, a folder lights up
     // when it goes inside. Released there it moves in one undo step; Esc, or a release away
@@ -1715,14 +1724,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
     }
 
-    // Layout lines: layer list | frame grid, and the header above.
-    painter.line_segment([pos2(grid.left(), body.top()), pos2(grid.left(), body.bottom())], Stroke::new(1.0, T.border));
-    painter.line_segment([body.left_top(), body.right_top()], Stroke::new(1.0, T.border));
-
     // end-of-timeline marker
     let end_x = x_of(frames_total);
     if end_x > grid.left() && end_x < grid.right() {
-        painter.line_segment([pos2(end_x, rows_top), pos2(end_x, body.bottom())], Stroke::new(1.0, T.text_faint.gamma_multiply(0.5)));
+        painter.line_segment([pos2(end_x, rows_top), pos2(end_x, rows_bottom)], Stroke::new(1.0, T.border));
     }
 
     // playhead
@@ -1741,13 +1746,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         // equally far from the line.
         let band = (cell_w.round() as i32 | 1) as f32;
         painter.with_clip_rect(grid).rect_filled(
-            Rect::from_min_max(pos2(cx - band * 0.5, rows_top), pos2(cx + band * 0.5, body.bottom())),
+            Rect::from_min_max(pos2(cx - band * 0.5, rows_top), pos2(cx + band * 0.5, rows_bottom)),
             0.0,
             T.playhead.gamma_multiply(0.12),
         );
-        painter.with_clip_rect(grid).line_segment([pos2(cx, ruler.bottom()), pos2(cx, body.bottom())], Stroke::new(1.5, T.playhead));
-        painter.with_clip_rect(grid).rect_filled(head, T.rc(), T.playhead);
-        painter.with_clip_rect(grid).text(head.center(), Align2::CENTER_CENTER, label, font(role), T.ink);
+        painter.with_clip_rect(grid).line_segment([pos2(cx, ruler.bottom()), pos2(cx, rows_bottom)], Stroke::new(1.5, T.playhead));
+        painter.with_clip_rect(grid).rect_filled(head, head.height() * 0.5, T.playhead);
+        painter.with_clip_rect(grid).text(head.center(), Align2::CENTER_CENTER, label, font(role), T.on_fill);
     }
 
     app.drop.timeline = Some(crate::drop::TimelineGeo { rows: drop_rows, cells_left: grid.left(), x0: grid.left() + pad - scroll * cell_w, cell_w });
@@ -1764,16 +1769,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         );
         // In the "Layers" header row beside its title, when it fits before the column icons;
         // never over a layer row.
-        let title = painter.layout_no_wrap(tr!("Layers").to_string(), font(Type::Heading), color(Type::Heading)).rect.width();
+        let title = painter.layout_no_wrap(tr!("Layers").to_string(), font(Type::Label), color(Type::Label)).rect.width();
         let galley = painter.layout_no_wrap(more.to_string(), font(Type::Caption), color(Type::Caption));
-        let at = pos2(body.left() + 18.0 + title, ruler.center().y - galley.rect.height() * 0.5);
+        let at = pos2(body.left() + ROW_INSET + 16.0 + title, ruler.center().y - galley.rect.height() * 0.5);
         if at.x + galley.rect.width() < grid.left() - 110.0 {
             painter.galley(at, galley, color(Type::Caption));
         }
     }
     {
-        painter.rect_filled(footer, 0.0, T.panel_alt);
-        painter.line_segment([footer.left_top(), footer.right_top()], Stroke::new(1.0, T.border));
         // Icon buttons only (as the timeline header since #256), so they fit the layer column
         // at any size and in any language: New Layer and Delete on the left as in Animate, New
         // Folder, Up and Down on the right. Each is named by its tooltip for screen readers.
@@ -1818,13 +1821,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     // Horizontal scrollbar under the frames: the thumb is the visible part of the timeline.
     let bar = Rect::from_min_max(pos2(grid.left(), body.bottom() - FOOTER_H), body.right_bottom());
-    painter.rect_filled(bar, 0.0, T.panel_alt);
-    painter.line_segment([bar.left_top(), bar.right_top()], Stroke::new(1.0, T.border));
     // Frame zoom and Frame View at the bar's right end, as Animate has them; the scroll track
     // takes the rest.
     let zoom_area = Rect::from_min_max(pos2((bar.right() - ZOOM_W).max(bar.left()), bar.top()), bar.right_bottom());
     let bar = Rect::from_min_max(bar.left_top(), pos2(zoom_area.left(), bar.bottom()));
-    let track = bar.shrink2(vec2(10.0, (FOOTER_H - 12.0) * 0.5));
+    let track = bar.shrink2(vec2(10.0, (FOOTER_H - 8.0) * 0.5));
     let content = (frames_total + 30).max(visible_cols) as f32;
     let frac = (visible_cols as f32 / content).clamp(0.05, 1.0);
     let thumb_w = (track.width() * frac).max(TARGET);
@@ -1858,7 +1859,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             &mut pct,
             lo..=hi,
             tr!("Frame zoom"),
-            a11y::SliderLook { suffix: " %", max_decimals: Some(0), logarithmic: true, ..Default::default() },
+            a11y::SliderLook { suffix: " %", max_decimals: Some(0), logarithmic: true, height: Some(SMALL_SLIDER), ..Default::default() },
         )
     });
     if r.on_hover_text(tr!("Frame zoom: frame width (Ctrl+wheel over the frames)")).changed() {
@@ -2146,18 +2147,9 @@ fn fps_label(fps: f32) -> String {
 
 fn header(app: &mut App, ui: &mut egui::Ui) {
     let fps = app.s.doc.stage.fps;
-    let f = app.s.frame;
-    // Fixed-width readouts: digits stay put while the playhead moves.
-    let digits = app.s.frame_count().max(f + 1).to_string().len().max(3);
-    // As wide as the last frame's time, so a short scene keeps no empty room before the number.
-    let seconds = |frame: u32| format!("{:.2}", frame as f32 / fps.max(1.0));
-    let time_w = seconds(app.s.frame_count().max(f + 1)).len();
-    ui.label(text(Type::DataLarge, format!("{:>digits$}", f + 1)).color(T.accent_text))
-        .named(tr!("Current frame"))
-        .on_hover_text(tr!("Current frame"));
+    // The frame and the time are beside the play controls; here, only what the timeline adds.
     ui.label(text(Type::Data, fps_label(fps)).color(T.text_dim)).on_hover_text(tr!("Frame rate"));
-    ui.label(text(Type::Data, format!("{:>time_w$} s", seconds(f))).color(T.text_dim)).on_hover_text(tr!("Time at the playhead"));
-    ui.separator();
+    ui.add_space(4.0);
     // Through `invoke`, so the buttons act on the frame selection like the keys do. Icons (the
     // timeline's own marks, each with a plus) keep the header narrow; the name and the key
     // stay in the tooltip and the accessible name (#240).

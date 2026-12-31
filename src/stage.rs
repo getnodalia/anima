@@ -1247,14 +1247,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             crate::theme::font(crate::theme::Type::Caption),
             T.text_dim,
         );
-        let badge = format!("{:.0}%", st_zoom * 100.0);
-        painter.text(
-            canvas.right_bottom() + vec2(-10.0, -8.0),
-            egui::Align2::RIGHT_BOTTOM,
-            badge,
-            crate::theme::font(crate::theme::Type::Data),
-            T.text_dim,
-        );
         crate::a11y::surface(
             ui,
             &resp,
@@ -1567,15 +1559,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
     }
 
-    // zoom badge
-    let badge = format!("{:.0}%", st_zoom * 100.0);
-    painter.text(
-        canvas.right_bottom() + vec2(-10.0, -8.0),
-        egui::Align2::RIGHT_BOTTOM,
-        badge,
-        crate::theme::font(crate::theme::Type::Data),
-        T.text_dim,
-    );
     // Last, so the focus ring is drawn over the artwork.
     let selected = app.s.selection.len();
     let on = app.s.selected_layers().len();

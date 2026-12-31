@@ -52,8 +52,6 @@ pub struct Tokens {
     pub ink: Color32,
     pub pasteboard: Color32,
     pub stage_shadow: Color32,
-    /// Timeline: span holding artwork.
-    pub span: Color32,
     /// Timeline: empty span.
     pub span_empty: Color32,
     /// Timeline: frame cells of the active layer.
@@ -65,7 +63,6 @@ pub struct Tokens {
     pub tween_motion: Color32,
     /// Timeline: a sound's waveform on an empty span (on artwork spans it is drawn in ink).
     pub waveform: Color32,
-    pub tween_line: Color32,
     pub playhead: Color32,
     pub selection: Color32,
     /// Destructive buttons.
@@ -128,8 +125,31 @@ pub const SQUARE: f32 = 0.0;
 /// The Nodalia Design Language's palettes with Ánima's accent: Dark and Light take their
 /// surfaces, text, borders, controls and accent from them; the timeline's and the stage's own
 /// colours stay Ánima's.
-pub const ND: nodalia_theme::Palette = nodalia_theme::Mode::Dark.palette_with(nodalia_theme::Accent::Anima);
+///
+/// Dark is one ladder of cool greys, the same as Toma's: the window, the islands on it, the controls
+/// resting on them, and those under the pointer or chosen. Every control is a shade lighter than its
+/// island, never a well.
+pub const ND: nodalia_theme::Palette = {
+    let mut p = nodalia_theme::Mode::Dark.palette_with(nodalia_theme::Accent::Anima);
+    p.surface_window = tone(0x17181c);
+    p.surface_panel = tone(0x23252b);
+    p.surface_raised = tone(0x2a2c33);
+    p.surface_overlay = tone(0x2a2c33);
+    p.surface_sunken = tone(0x1d1f24);
+    p.control_bg = tone(0x2e3138);
+    p.control_field_bg = tone(0x2e3138);
+    p.control_bg_hover = tone(0x383b44);
+    p.control_bg_pressed = tone(0x434752);
+    p.border_subtle = tone(0x31343c);
+    p.text_tertiary = tone(0x9da1af);
+    p
+};
 pub const NL: nodalia_theme::Palette = nodalia_theme::Mode::Light.palette_with(nodalia_theme::Accent::Anima);
+
+/// A step of the dark ladder, `0xrrggbb`.
+const fn tone(hex: u32) -> nodalia_theme::Rgba {
+    nodalia_theme::Rgba::new((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
+}
 
 /// An NDL colour (opaque) as egui's.
 const fn ndl(c: nodalia_theme::Rgba) -> Color32 {
@@ -161,17 +181,15 @@ pub const GRAPHITE: Tokens = Tokens {
     accent_text: ndl(ND.accent_text),
     on_fill: ndl(ND.text_on_accent),
     ink: Color32::from_rgb(0x0e, 0x0e, 0x10),
-    pasteboard: ndl(ND.surface_sunken),
+    pasteboard: ndl(ND.surface_panel),
     stage_shadow: Color32::from_black_alpha(150),
-    span: Color32::from_rgb(0x22, 0xc7, 0xa9),
-    span_empty: Color32::from_rgb(0x2e, 0x2e, 0x35),
-    row_active: Color32::from_rgb(0x24, 0x27, 0x33),
+    span_empty: Color32::from_rgb(0x3a, 0x3d, 0x47),
+    row_active: Color32::from_rgb(0x2c, 0x2f, 0x37),
     tween: Color32::from_rgb(0x8a, 0x5c, 0xff),
     tween_shape: Color32::from_rgb(0xf2, 0xa1, 0x3b),
     tween_motion: Color32::from_rgb(0x4c, 0xb8, 0xf5),
     waveform: Color32::from_rgb(0x7c, 0xc4, 0xff),
-    tween_line: Color32::from_rgb(0x0e, 0x0e, 0x10),
-    playhead: Color32::from_rgb(0xff, 0x4d, 0x3d),
+    playhead: ndl(ND.accent_default),
     selection: Color32::from_rgb(0x2e, 0x66, 0xf0),
     danger: Color32::from_rgb(0xf2, 0x5c, 0x4f),
     error: Color32::from_rgb(0xff, 0x6e, 0x60),
@@ -226,13 +244,11 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     ink: Color32::from_rgb(0x00, 0x00, 0x00),
     pasteboard: Color32::from_rgb(0x1c, 0x1c, 0x1c),
     stage_shadow: Color32::from_black_alpha(200),
-    span: Color32::from_rgb(0x3d, 0xf0, 0xcf),
     span_empty: Color32::from_rgb(0x26, 0x26, 0x26),
     row_active: Color32::from_rgb(0x1f, 0x1a, 0x00),
     tween: Color32::from_rgb(0xb3, 0x99, 0xff),
     tween_shape: Color32::from_rgb(0xff, 0xb8, 0x5c),
     tween_motion: Color32::from_rgb(0x6b, 0xd0, 0xff),
-    tween_line: Color32::from_rgb(0x00, 0x00, 0x00),
     waveform: Color32::from_rgb(0x8f, 0xd3, 0xff),
     playhead: Color32::from_rgb(0xff, 0x6a, 0x5c),
     // Drawn over the artwork, which is usually light: a deep blue stays visible on white.
@@ -296,15 +312,13 @@ pub const LIGHT: Tokens = Tokens {
     ink: rgb(0x101014),
     pasteboard: ndl(NL.control_bg_pressed),
     stage_shadow: Color32::from_black_alpha(34),
-    span: rgb(0x15957d),
     span_empty: rgb(0xdbdbe2),
-    row_active: rgb(0xe2e8f7),
+    row_active: rgb(0xf0f0f5),
     tween: rgb(0x8f6cf5),
     tween_shape: rgb(0xb97a12),
     tween_motion: rgb(0x2e8fcf),
     waveform: rgb(0x1a5ca8),
-    tween_line: rgb(0x101014),
-    playhead: rgb(0xe8463a),
+    playhead: ndl(NL.accent_default),
     selection: rgb(0x2457e0),
     danger: rgb(0xc42e26),
     error: rgb(0xb8261c),
@@ -600,12 +614,21 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: Option<&UserFont>, data_font:
     }
     // Korean, Arabic and Armenian in Arco's own drawing, right behind it.
     nodalia_arco::scripts!(egui, defs);
+    // Titles and headings: Arco semibold, then whatever the interface falls back on.
+    let [_, _, heavy, _] = nodalia_arco::UI;
+    defs.font_data.insert("nodalia-arco-semibold".to_owned(), Arc::new(FontData::from_static(heavy)));
+    let mut titles = vec!["nodalia-arco-semibold".to_owned()];
+    titles.extend(defs.families.get(&FontFamily::Proportional).into_iter().flatten().cloned());
+    defs.families.insert(semibold(), titles);
     for (user, family) in [(ui_font, FontFamily::Proportional), (data_font, FontFamily::Monospace)] {
         if let Some((name, bytes, index)) = user {
             let key = format!("user:{name}");
             let mut data = FontData::from_owned(bytes.clone());
             data.index = *index;
             defs.font_data.insert(key.clone(), Arc::new(data));
+            if family == FontFamily::Proportional {
+                defs.families.entry(semibold()).or_default().insert(0, key.clone());
+            }
             defs.families.entry(family).or_default().insert(0, key);
         }
     }
@@ -650,13 +673,18 @@ pub enum Type {
     Path,
 }
 
+/// The face of titles and headings: Arco semibold.
+fn semibold() -> egui::FontFamily {
+    egui::FontFamily::Name("semibold".into())
+}
+
 /// Font for a role.
 pub fn font(t: Type) -> egui::FontId {
     use egui::FontId;
     match t {
         Type::Display => FontId::proportional(24.0),
-        Type::Title => FontId::proportional(17.0),
-        Type::Heading => FontId::proportional(12.5),
+        Type::Title => FontId::new(17.0, semibold()),
+        Type::Heading => FontId::new(13.5, semibold()),
         Type::Body => FontId::proportional(13.0),
         Type::Label => FontId::proportional(12.0),
         Type::Caption => FontId::proportional(11.0),
@@ -694,6 +722,16 @@ pub fn access_key_label(s: &str, at: Option<usize>) -> egui::text::LayoutJob {
         _ => job.append(s, 0.0, plain),
     }
     job
+}
+
+/// Dark or light marks for a block of colour `c`, whichever reads better on it.
+pub fn ink_on(c: Color32) -> Color32 {
+    let lum = |c: Color32| {
+        let ch = |v: u8| (f32::from(v) / 255.0).powf(2.2);
+        0.2126 * ch(c.r()) + 0.7152 * ch(c.g()) + 0.0722 * ch(c.b())
+    };
+    let l = lum(c);
+    if (l + 0.05) / (lum(T.ink) + 0.05) >= 1.05 / (l + 0.05) { T.ink } else { Color32::WHITE }
 }
 
 /// Text in a role: font, size, colour (and weight for titles and headings).
@@ -843,23 +881,28 @@ pub fn section_with_header<R>(
         }
         Section::Rule => {
             if hot {
-                p.rect_filled(rect, T.rc(), T.panel_alt);
+                p.rect_filled(rect.expand2(vec2(6.0, 0.0)), T.rc(), T.panel_alt);
             }
         }
     }
     if resp.has_focus() {
         p.rect_stroke(rect.shrink(1.0), T.rc(), Stroke::new(2.0, T.accent), StrokeKind::Inside);
     }
-    // Chevron: right when closed, down when open.
-    let left = if style == Section::Band { 10.0 } else { 2.0 };
-    let chevron = egui::Rect::from_center_size(pos2(rect.left() + left + 7.0, rect.center().y), vec2(14.0, 14.0));
+    // Chevron: right when closed, down when open. A band leads with it; elsewhere the title does,
+    // in line with the rows under it, and the chevron follows.
     let icon = if open { crate::icons::Icon::ChevronDown } else { crate::icons::Icon::ChevronRight };
-    crate::icons::paint(p, chevron, icon, if hot { T.text } else { T.text_dim });
-    let mut x = rect.left() + left + 20.0;
+    let chevron = |x: f32| {
+        crate::icons::paint(p, egui::Rect::from_center_size(pos2(x, rect.center().y), vec2(14.0, 14.0)), icon, if hot { T.text } else { T.text_dim })
+    };
+    let mut x = rect.left();
+    if style == Section::Band {
+        chevron(x + 17.0);
+        x += 30.0;
+    }
     // A title longer than the row (a narrow dock, a long translation) ends in "…" at its edge;
     // the full title is the header's accessible name.
     let mut job = egui::text::LayoutJob::simple_singleline(title.to_string(), font(Type::Heading), color(Type::Heading));
-    job.wrap = egui::text::TextWrapping::truncate_at_width((rect.right() - x - 4.0).max(0.0));
+    job.wrap = egui::text::TextWrapping::truncate_at_width((rect.right() - x - if style == Section::Band { 4.0 } else { 22.0 }).max(0.0));
     let title_g = p.layout_job(job);
     let w = title_g.rect.width();
     p.galley(pos2(x, rect.center().y - title_g.rect.height() * 0.5), title_g, color(Type::Heading));
@@ -871,8 +914,8 @@ pub fn section_with_header<R>(
         p.galley(pos2(x, rect.center().y - g.rect.height() * 0.5), g, T.text_dim);
         x += dw;
     }
-    if style == Section::Rule && x + 12.0 < rect.right() {
-        p.hline((x + 12.0)..=rect.right(), rect.center().y, Stroke::new(1.0, T.border));
+    if style == Section::Rule {
+        chevron(x + 12.0);
     }
     if !open {
         if style == Section::Rule {

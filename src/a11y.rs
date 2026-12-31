@@ -114,6 +114,8 @@ pub struct SliderLook {
     pub max_decimals: Option<usize>,
     pub step: Option<f64>,
     pub logarithmic: bool,
+    /// The capsule's height, for a small slider in a row of icons.
+    pub height: Option<f32>,
 }
 
 /// A slider and its number field, both named. (egui's own number field beside a slider is
@@ -127,6 +129,9 @@ pub fn slider<N: egui::emath::Numeric>(
     look: SliderLook,
 ) -> Response {
     let mut s = nodalia_theme::slider::Slider::new(&mut *value, range.clone()).show_value(false).logarithmic(look.logarithmic);
+    if let Some(h) = look.height {
+        s = s.height(h);
+    }
     if let Some(step) = look.step {
         s = s.step_by(step);
     }
