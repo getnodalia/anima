@@ -2917,8 +2917,8 @@ dependencies = [
 
 [[package]]
 name = "nodalia-anima-format"
-version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=7d584fd1c6d974f2728edf467a9582f923c1cf13#7d584fd1c6d974f2728edf467a9582f923c1cf13"
+version = "1.0.0"
+source = "git+https://github.com/getnodalia/foundation?rev=ef499ef47a16a1e64ef6131aa0b20021046b9166#ef499ef47a16a1e64ef6131aa0b20021046b9166"
 dependencies = [
  "serde",
  "serde_json",
@@ -3152,8 +3152,8 @@ dependencies = [
 
 [[package]]
 name = "nodalia-palette"
-version = "0.1.0"
-source = "git+https://github.com/getnodalia/foundation?rev=d6ba152de9691955180f2938502ddbd010ef45ea#d6ba152de9691955180f2938502ddbd010ef45ea"
+version = "1.0.0"
+source = "git+https://github.com/getnodalia/foundation?rev=ef499ef47a16a1e64ef6131aa0b20021046b9166#ef499ef47a16a1e64ef6131aa0b20021046b9166"
 
 [[package]]
 name = "nodalia-raster"

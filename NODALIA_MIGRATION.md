@@ -6,6 +6,8 @@ pull request that moves the interface to NDL (light and dark screenshots there).
 
 ## Current state
 
+Ánima uses Foundation’s `nodalia-anima-format` and `nodalia-palette` 1.0.0 for the native document envelope and GIMP palette import. The editor still resolves shared paths, selects version 4 for mixed armatures and hides GIMP’s `Untitled` label. Both versions use the same writer. The file signature and extensions stay the same.
+
 PNG exports convert each premultiplied pixel into the scanline workspace in Foundation. Straight bitmap samples are borrowed directly. JPEG imports retain the decoded pixels alongside the new PNG. Foundation decodes upright static PNGs directly into the cached RGBA8 buffer, including interlaced and deep source images. EXIF rotation, animation and ambiguous metadata retain the compatibility reader. Saved PNG bytes remain untouched.
 
 Foundation indexes XFL shape edges by style and links contours in source order. The app maps commands to its own geometry. Each fill link is consumed once, even when many contours share a vertex.
