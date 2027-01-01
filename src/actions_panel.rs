@@ -11,6 +11,7 @@
 use crate::a11y::Named;
 use crate::app::App;
 use crate::icons::Icon;
+use crate::own::{Area, Button, Combo, Controls as _, Field, Number};
 use crate::theme::{FORM_LABEL_DOCK, T, Type, font, form_row, text, with_type};
 use anima_engine::doc::actions::{Action, ButtonEvent, FrameRef, FrameScript, KINDS, Language, Property, Seg, SourceScript, Target};
 use anima_engine::doc::{Document, Element, ElementKind, LayerId, LayerKind, SymbolId, SymbolKind, Timeline};
@@ -68,11 +69,7 @@ fn selected_instance(app: &App) -> Option<(Element, SymbolKind)> {
 pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let inst = selected_instance(app);
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .selectable_label(app.actions.tab == Tab::Frame, tr!("Frame"))
-            .on_hover_text(tr!("What runs when the playhead enters a keyframe"))
-            .clicked()
-        {
+        if ui.choice(app.actions.tab == Tab::Frame, tr!("Frame")).on_hover_text(tr!("What runs when the playhead enters a keyframe")).clicked() {
             app.actions.tab = Tab::Frame;
         }
         let label = match &inst {
@@ -85,7 +82,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             None => tr!("Instance").to_string(),
         };
         let r = ui
-            .add_enabled(inst.is_some(), egui::Button::selectable(app.actions.tab == Tab::Instance, label))
+            .add_enabled(inst.is_some(), Button::choice(app.actions.tab == Tab::Instance, label))
             .on_hover_text(tr!("What the selected button or movie clip does on clicks and the pointer"));
         let r = r.on_disabled_hover_text(tr!("Select one button or movie clip instance on the stage"));
         if r.clicked() {
@@ -132,7 +129,7 @@ pub fn class_field(ui: &mut egui::Ui, field: &str, current: &str, name: &str, hi
     let id = ui.make_persistent_id(field);
     let mut draft: String = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| current.to_string());
     let ok = draft.trim().is_empty() || anima_engine::doc::actions::valid_class_name(draft.trim());
-    let mut edit = egui::TextEdit::singleline(&mut draft).desired_width(crate::theme::fit(ui, 170.0)).font(font(Type::Path)).hint_text(tr!("none"));
+    let mut edit = Field::line(&mut draft).desired_width(crate::theme::fit(ui, 170.0)).font(font(Type::Path)).hint_text(tr!("none"));
     if !ok {
         edit = edit.text_color(T.error);
     }
@@ -178,15 +175,15 @@ fn frame_tab(app: &mut App, ui: &mut egui::Ui) {
     let current =
         app.actions.symbol.and_then(|id| symbols.iter().find(|(c, _, _)| *c == id)).map_or(scene_name.clone(), |(_, n, k)| kind_name(n, *k));
     form_row(ui, FORM_LABEL_DOCK, tr!("Timeline"), |ui| {
-        egui::ComboBox::from_id_salt("act_timeline")
+        Combo::new("act_timeline")
             .width(crate::theme::fit(ui, 220.0))
             .selected_text(current)
             .show_ui(ui, |ui| {
-                if ui.selectable_label(app.actions.symbol.is_none(), tr!("{name} (main timeline)", name = scene_name)).clicked() {
+                if ui.choice(app.actions.symbol.is_none(), tr!("{name} (main timeline)", name = scene_name)).clicked() {
                     app.actions.symbol = None;
                 }
                 for (id, n, k) in &symbols {
-                    if ui.selectable_label(app.actions.symbol == Some(*id), kind_name(n, *k)).clicked() {
+                    if ui.choice(app.actions.symbol == Some(*id), kind_name(n, *k)).clicked() {
                         app.actions = State { tab: Tab::Frame, symbol: Some(*id), ..State::default() };
                     }
                 }
@@ -224,7 +221,7 @@ fn frame_tab(app: &mut App, ui: &mut egui::Ui) {
                 ),
             ),
         ] {
-            if ui.selectable_label(kind == k, label).on_hover_text(hint).clicked() && kind != k {
+            if ui.choice(kind == k, label).on_hover_text(hint).clicked() && kind != k {
                 to = Some(k);
             }
         }
@@ -350,7 +347,7 @@ fn script_status(ui: &mut egui::Ui, src: &SourceScript, links: &[anima_engine::d
     };
     ui.label(text(Type::Body, trn!("Doesn't run: {n} problem", "Doesn't run: {n} problems", problems.len())).color(T.error));
     // A few rows tall, so the code stays in view however many there are.
-    egui::ScrollArea::vertical().id_salt("act_script_problems").max_height(96.0).auto_shrink([false, true]).show(ui, |ui| {
+    Area::vertical().id_salt("act_script_problems").max_height(96.0).auto_shrink([false, true]).show(ui, |ui| {
         for p in problems {
             row(ui, p, T.error);
         }
@@ -365,12 +362,12 @@ fn script_view(app: &mut App, ui: &mut egui::Ui, t: &FrameTarget, src: Option<&S
     let mut pick = None;
     form_row(ui, FORM_LABEL_DOCK, tr!("Language"), |ui| {
         ui.add_enabled_ui(src.is_some(), |ui| {
-            egui::ComboBox::from_id_salt("act_language")
+            Combo::new("act_language")
                 .width(crate::theme::fit(ui, 180.0))
                 .selected_text(crate::i18n::t(language.label()))
                 .show_ui(ui, |ui| {
                     for l in Language::ALL {
-                        if ui.selectable_label(l == language, crate::i18n::t(l.label())).clicked() && l != language {
+                        if ui.choice(l == language, crate::i18n::t(l.label())).clicked() && l != language {
                             pick = Some(l);
                         }
                     }
@@ -414,7 +411,7 @@ fn script_view(app: &mut App, ui: &mut egui::Ui, t: &FrameTarget, src: Option<&S
     if let Some(s) = src {
         script_status(ui, s, &links, &shown, editor_id);
     }
-    let changed = egui::ScrollArea::both()
+    let changed = Area::both()
         .id_salt("act_script")
         .max_height(320.0)
         .auto_shrink([false, true])
@@ -466,7 +463,7 @@ fn script_view(app: &mut App, ui: &mut egui::Ui, t: &FrameTarget, src: Option<&S
         }
         Some(true) => {}
     }
-    if src.is_some() && ui.small_button(tr!("Remove script")).on_hover_text(tr!("Delete this keyframe's script")).clicked() {
+    if src.is_some() && ui.small_press(tr!("Remove script")).on_hover_text(tr!("Delete this keyframe's script")).clicked() {
         app.run("script.clear", t.base.clone());
         app.status_ok(tr!("Removed the script — {undo} to undo", undo = app.undo_key()));
     }
@@ -530,12 +527,12 @@ fn frame_target(app: &mut App, ui: &mut egui::Ui, doc: &Document) -> Option<Fram
             app.actions.layer = Some(lid);
             let layer = sym.timeline.layer(lid)?;
             form_row(ui, FORM_LABEL_DOCK, tr!("Layer"), |ui| {
-                egui::ComboBox::from_id_salt("act_layer")
+                Combo::new("act_layer")
                     .width(crate::theme::fit(ui, 180.0))
                     .selected_text(layer.name.as_str())
                     .show_ui(ui, |ui| {
                         for (id, n) in &layers {
-                            if ui.selectable_label(*id == lid, n.as_str()).clicked() {
+                            if ui.choice(*id == lid, n.as_str()).clicked() {
                                 app.actions.layer = Some(*id);
                             }
                         }
@@ -550,13 +547,13 @@ fn frame_target(app: &mut App, ui: &mut egui::Ui, doc: &Document) -> Option<Fram
             };
             form_row(ui, FORM_LABEL_DOCK, tr!("Keyframe"), |ui| {
                 with_type(ui, Type::Data, |ui| {
-                    egui::ComboBox::from_id_salt("act_key")
+                    Combo::new("act_key")
                         .width(crate::theme::fit(ui, 180.0))
                         .selected_text(shown(k))
                         .show_ui(ui, |ui| {
                             for kk in &layer.keyframes {
                                 let mark = if kk.script.is_some() { " ·a" } else { "" };
-                                if ui.selectable_label(kk.start == k.start, format!("{}{mark}", shown(kk))).clicked() {
+                                if ui.choice(kk.start == k.start, format!("{}{mark}", shown(kk))).clicked() {
                                     app.actions.frame = kk.start;
                                 }
                             }
@@ -593,12 +590,12 @@ fn plugin_rows(app: &mut App, ui: &mut egui::Ui, base: &Value, id: &str, entry: 
     let shown = installed.map_or_else(|| id.to_string(), |(_, n, _)| n.clone());
     let mut pick: Option<(String, String)> = None;
     form_row(ui, FORM_LABEL_DOCK, tr!("Plug-in"), |ui| {
-        egui::ComboBox::from_id_salt("act_plugin")
+        Combo::new("act_plugin")
             .width(crate::theme::fit(ui, 220.0))
             .selected_text(shown)
             .show_ui(ui, |ui| {
                 for (pid, name, entries) in &all {
-                    if ui.selectable_label(pid == id, name.as_str()).on_hover_text(pid.as_str()).clicked() {
+                    if ui.choice(pid == id, name.as_str()).on_hover_text(pid.as_str()).clicked() {
                         pick = Some((pid.clone(), entries.first().cloned().unwrap_or_else(|| "main".into())));
                     }
                 }
@@ -609,12 +606,12 @@ fn plugin_rows(app: &mut App, ui: &mut egui::Ui, base: &Value, id: &str, entry: 
     let entries = installed.map(|(_, _, e)| e.clone()).unwrap_or_default();
     form_row(ui, FORM_LABEL_DOCK, tr!("Entry"), |ui| {
         with_type(ui, Type::Data, |ui| {
-            egui::ComboBox::from_id_salt("act_entry")
+            Combo::new("act_entry")
                 .width(crate::theme::fit(ui, 160.0))
                 .selected_text(entry)
                 .show_ui(ui, |ui| {
                     for e in &entries {
-                        if ui.selectable_label(e == entry, e.as_str()).clicked() {
+                        if ui.choice(e == entry, e.as_str()).clicked() {
                             pick = Some((id.to_string(), e.clone()));
                         }
                     }
@@ -653,7 +650,7 @@ fn instance_tab(app: &mut App, ui: &mut egui::Ui, e: &Element) {
     let mut name = e.name.clone();
     form_row(ui, FORM_LABEL_DOCK, tr!("Name"), |ui| {
         if ui
-            .add(egui::TextEdit::singleline(&mut name).desired_width(crate::theme::fit(ui, 200.0)).hint_text(tr!("instance name")))
+            .add(Field::line(&mut name).desired_width(crate::theme::fit(ui, 200.0)).hint_text(tr!("instance name")))
             .named(tr!("Instance name"))
             .changed()
         {
@@ -673,7 +670,7 @@ fn instance_tab(app: &mut App, ui: &mut egui::Ui, e: &Element) {
         ui.horizontal(|ui| {
             ui.label(text(Type::Body, event_heading(h.event)).strong()).on_hover_text(crate::i18n::t(h.event.hint()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button(tr!("Remove event")).clicked() {
+                if ui.small_press(tr!("Remove event")).clicked() {
                     app.run("actions.clear", json!({"element": e.id.0, "event": h.event.key()}));
                     app.status_ok(event_removed(h.event, &app.undo_key()));
                 }
@@ -686,9 +683,9 @@ fn instance_tab(app: &mut App, ui: &mut egui::Ui, e: &Element) {
     let unused: Vec<ButtonEvent> = ButtonEvent::ALL.into_iter().filter(|ev| !events.iter().any(|h| h.event == *ev)).collect();
     if !unused.is_empty() {
         ui.add_space(6.0);
-        ui.menu_button(tr!("Add event"), |ui| {
+        ui.menu(tr!("Add event"), |ui| {
             for ev in unused {
-                if ui.button(crate::i18n::t(ev.label())).on_hover_text(crate::i18n::t(ev.hint())).clicked() {
+                if ui.press(crate::i18n::t(ev.label())).on_hover_text(crate::i18n::t(ev.hint())).clicked() {
                     // A new event starts with the action people want most: go on playing.
                     let first = Action::Play { target: Target::this() };
                     app.run("actions.set", json!({"element": e.id.0, "event": ev.key(), "actions": [first]}));
@@ -823,9 +820,9 @@ fn edit_list(ui: &mut egui::Ui, scope: &str, list: &[Action], cx: &Choices<'_>) 
     }
     let mut added = None;
     ui.add_space(4.0);
-    ui.menu_button(tr!("Add action"), |ui| {
+    ui.menu(tr!("Add action"), |ui| {
         for (op, label) in KINDS {
-            if ui.button(crate::i18n::t(label)).clicked() {
+            if ui.press(crate::i18n::t(label)).clicked() {
                 added = Action::new(op);
                 ui.close();
             }
@@ -861,7 +858,7 @@ fn action_row(ui: &mut egui::Ui, i: usize, n: usize, a: &mut Action, cx: &Choice
         ui.label(text(Type::DataSmall, format!("{:>2}", i + 1)).color(T.text_faint));
         ui.label(text(Type::Body, crate::i18n::t(a.label())).strong());
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button(tr!("Remove")).on_hover_text(tr!("Remove this action")).clicked() {
+            if ui.small_press(tr!("Remove")).on_hover_text(tr!("Remove this action")).clicked() {
                 change = Some(Change::Remove);
             }
             if i + 1 < n && crate::timeline::icon_button(ui, tr!("Move down"), None, Icon::ChevronDown).clicked() {
@@ -883,7 +880,7 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
     if let Some(t) = a.target_mut() {
         form_row(ui, FORM_LABEL_DOCK, tr!("Target"), |ui| {
             let shown = t.to_string();
-            egui::ComboBox::from_id_salt("target")
+            Combo::new("target")
                 .width(crate::theme::fit(ui, 200.0))
                 .selected_text(shown.clone())
                 .show_ui(ui, |ui| {
@@ -903,7 +900,7 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
                     }
                     for (p, label) in opts {
                         let on = Target::new(p.clone()).to_string() == shown;
-                        if ui.selectable_label(on, label).clicked() && !on {
+                        if ui.choice(on, label).clicked() && !on {
                             *t = Target::new(p);
                             changed = Some(false);
                         }
@@ -920,13 +917,11 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
             let labels = cx.labels(&target);
             form_row(ui, FORM_LABEL_DOCK, tr!("Go to"), |ui| {
                 let is_label = matches!(frame, FrameRef::Label(_));
-                if ui.selectable_label(!is_label, tr!("Frame")).clicked() && is_label {
+                if ui.choice(!is_label, tr!("Frame")).clicked() && is_label {
                     *frame = FrameRef::Number(0);
                     changed = Some(false);
                 }
-                if ui.selectable_label(is_label, tr!("Label")).on_hover_text(tr!("Frame labels survive frames being added or moved")).clicked()
-                    && !is_label
-                {
+                if ui.choice(is_label, tr!("Label")).on_hover_text(tr!("Frame labels survive frames being added or moved")).clicked() && !is_label {
                     *frame = FrameRef::Label(labels.first().cloned().unwrap_or_else(|| "label".into()));
                     changed = Some(false);
                 }
@@ -934,7 +929,7 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
                     FrameRef::Number(n) => {
                         let max = resolved.map_or(anima_engine::MAX_FRAME, |(tl, _)| tl.frame_count());
                         let mut shown = *n + 1;
-                        if with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut shown).range(1..=max.max(1)).speed(0.2)))
+                        if with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut shown).range(1..=max.max(1)).speed(0.2)))
                             .named(tr!("Frame number"))
                             .changed()
                         {
@@ -943,7 +938,7 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
                         }
                     }
                     FrameRef::Label(l) => {
-                        egui::ComboBox::from_id_salt("label")
+                        Combo::new("label")
                             .width(crate::theme::fit(ui, 140.0))
                             .selected_text(l.as_str())
                             .show_ui(ui, |ui| {
@@ -951,7 +946,7 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
                                     ui.label(text(Type::Caption, tr!("No frame labels yet: name a keyframe in Properties › Label")));
                                 }
                                 for x in &labels {
-                                    if ui.selectable_label(x == l, x.as_str()).clicked() && x != l {
+                                    if ui.choice(x == l, x.as_str()).clicked() && x != l {
                                         *l = x.clone();
                                         changed = Some(false);
                                     }
@@ -965,16 +960,16 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
             if resolved.is_some_and(|(_, main)| main) && cx.doc.scenes.len() > 1 {
                 form_row(ui, FORM_LABEL_DOCK, tr!("Scene"), |ui| {
                     let shown = scene.clone().unwrap_or_else(|| tr!("This scene").into());
-                    egui::ComboBox::from_id_salt("scene")
+                    Combo::new("scene")
                         .width(crate::theme::fit(ui, 160.0))
                         .selected_text(shown)
                         .show_ui(ui, |ui| {
-                            if ui.selectable_label(scene.is_none(), tr!("This scene")).clicked() && scene.is_some() {
+                            if ui.choice(scene.is_none(), tr!("This scene")).clicked() && scene.is_some() {
                                 *scene = None;
                                 changed = Some(false);
                             }
                             for s in &cx.doc.scenes {
-                                if ui.selectable_label(scene.as_deref() == Some(s.name.as_str()), s.name.as_str()).clicked() {
+                                if ui.choice(scene.as_deref() == Some(s.name.as_str()), s.name.as_str()).clicked() {
                                     *scene = Some(s.name.clone());
                                     changed = Some(false);
                                 }
@@ -988,7 +983,7 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
         Action::Trace { message } => {
             form_row(ui, FORM_LABEL_DOCK, tr!("Message"), |ui| {
                 if ui
-                    .add(egui::TextEdit::singleline(message).desired_width(crate::theme::fit(ui, 220.0)).hint_text(tr!("written to Output")))
+                    .add(Field::line(message).desired_width(crate::theme::fit(ui, 220.0)).hint_text(tr!("written to Output")))
                     .named(tr!("Trace message"))
                     .changed()
                 {
@@ -998,12 +993,12 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
         }
         Action::SetProperty { property, value, .. } => {
             form_row(ui, FORM_LABEL_DOCK, tr!("Property"), |ui| {
-                egui::ComboBox::from_id_salt("prop")
+                Combo::new("prop")
                     .width(crate::theme::fit(ui, 110.0))
                     .selected_text(crate::i18n::t(property.label()))
                     .show_ui(ui, |ui| {
                         for p in Property::ALL {
-                            if ui.selectable_label(*property == p, crate::i18n::t(p.label())).clicked() && *property != p {
+                            if ui.choice(*property == p, crate::i18n::t(p.label())).clicked() && *property != p {
                                 *property = p;
                                 *value = match p {
                                     Property::Alpha | Property::Visible | Property::ScaleX | Property::ScaleY => 1.0,
@@ -1025,11 +1020,9 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
                     }
                     Property::Alpha => {
                         let mut pct = *value * 100.0;
-                        if with_type(ui, Type::Data, |ui| {
-                            ui.add(egui::DragValue::new(&mut pct).range(0.0..=100.0).suffix(" %").speed(0.5).max_decimals(0))
-                        })
-                        .named(tr!("Alpha"))
-                        .changed()
+                        if with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut pct).range(0.0..=100.0).suffix(" %").speed(0.5).max_decimals(0)))
+                            .named(tr!("Alpha"))
+                            .changed()
                         {
                             *value = pct / 100.0;
                             changed = Some(true);
@@ -1042,11 +1035,9 @@ fn fields(ui: &mut egui::Ui, a: &mut Action, cx: &Choices<'_>) -> Option<bool> {
                             Property::X | Property::Y => " px",
                             _ => " ×",
                         };
-                        if with_type(ui, Type::Data, |ui| {
-                            ui.add(egui::DragValue::new(value).range(lo..=hi).suffix(suffix).speed(0.5).max_decimals(2))
-                        })
-                        .named(crate::i18n::t(p.label()))
-                        .changed()
+                        if with_type(ui, Type::Data, |ui| ui.add(Number::new(value).range(lo..=hi).suffix(suffix).speed(0.5).max_decimals(2)))
+                            .named(crate::i18n::t(p.label()))
+                            .changed()
                         {
                             changed = Some(true);
                         }

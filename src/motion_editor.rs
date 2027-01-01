@@ -24,6 +24,7 @@
 
 use crate::a11y::{self, Named};
 use crate::app::App;
+use crate::own::{Controls as _, Number};
 use crate::theme::{SQUARE, T, TARGET, Type, color, font, text, with_type};
 use anima_engine::doc::{
     Channel, ColorStyle, Easing, Element, FilterColor, FilterParam, FilterProp, MotionTween, Pin, Property, Props, Rgba, Track, filter_properties,
@@ -331,7 +332,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             row,
             0.0,
             if selected {
-                T.accent_dim
+                T.row_selected
             } else if r % 2 == 0 {
                 T.panel
             } else {
@@ -393,21 +394,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             // Quality: Low, Medium, High (drag, or type the word or 1 to 3).
             Some(_) => with_type(&mut cell, Type::Body, |ui| {
                 let words: [&'static str; 3] = [tr!("Low"), tr!("Medium"), tr!("High")];
-                let dv = egui::DragValue::new(&mut v)
-                    .speed(0.03)
-                    .range(range)
-                    .custom_formatter(move |n, _| words.get((n.round() as usize).clamp(1, 3) - 1).copied().unwrap_or_default().to_string())
-                    .custom_parser(move |s| {
+                let dv = Number::new(&mut v).speed(0.03).range(range).reads(
+                    move |n| words.get((n.round() as usize).clamp(1, 3) - 1).copied().unwrap_or_default().to_string(),
+                    move |s, _| {
                         words.iter().position(|w| w.eq_ignore_ascii_case(s.trim())).map(|i| (i + 1) as f64).or_else(|| s.trim().parse::<f64>().ok())
-                    });
+                    },
+                );
                 ui.add_sized(vec2(field.width(), field.height()), dv).named(label)
             }),
             None => with_type(&mut cell, Type::Data, |ui| {
-                ui.add_sized(
-                    vec2(field.width(), field.height()),
-                    egui::DragValue::new(&mut v).speed(speed).range(range).max_decimals(1).suffix(suffix),
-                )
-                .named(label)
+                ui.add_sized(vec2(field.width(), field.height()), Number::new(&mut v).speed(speed).range(range).max_decimals(1).suffix(suffix))
+                    .named(label)
             }),
         };
         if p.is_stepped() {
@@ -1062,10 +1059,10 @@ fn footer(app: &mut App, ui: &mut egui::Ui, body: Rect, track: Option<&Track>, s
                 Some(crate::ease_editor::Picked::Edit) => crate::ease_editor::open_motion(app, start + f, p),
                 None => {}
             }
-            if ui.button("✎").on_hover_text(tr!("Edit Ease…")).named(tr!("Edit Ease…")).clicked() {
+            if ui.press("✎").on_hover_text(tr!("Edit Ease…")).named(tr!("Edit Ease…")).clicked() {
                 crate::ease_editor::open_motion(app, start + f, p);
             }
-            if ui.button(tr!("Same for all")).on_hover_text(tr!("Give every property's segment at this frame this ease")).clicked() {
+            if ui.press(tr!("Same for all")).on_hover_text(tr!("Give every property's segment at this frame this ease")).clicked() {
                 app.run("motion.set_ease", json!({"frame": start + f, "easing": anima_engine::params::easing_json(&ease)}));
             }
         }
@@ -1080,9 +1077,9 @@ fn footer(app: &mut App, ui: &mut egui::Ui, body: Rect, track: Option<&Track>, s
         .filter(|s| !rows.iter().any(|p| p.style() == Some(*s)))
         .collect();
     if !missing.is_empty() {
-        ui.menu_button(tr!("Add Colour Effect"), |ui| {
+        ui.menu(tr!("Add Colour Effect"), |ui| {
             for st in missing {
-                if ui.button(crate::i18n::t(st.label())).clicked() {
+                if ui.press(crate::i18n::t(st.label())).clicked() {
                     app.me_styles.push(st);
                     app.me_prop = Property::ALL.into_iter().find(|p| p.style() == Some(st)).unwrap_or(Property::Alpha);
                     ui.close();
@@ -1093,7 +1090,7 @@ fn footer(app: &mut App, ui: &mut egui::Ui, body: Rect, track: Option<&Track>, s
         .on_hover_text(tr!("List a colour effect style's properties here; keying one adds it to the tween"));
     }
     if ui
-        .button(tr!("Remove Tween"))
+        .press(tr!("Remove Tween"))
         .on_hover_text(tr!("The object stays as it is on the span's first frame ({undo} to undo)", undo = app.undo_key()))
         .clicked()
     {
@@ -1118,7 +1115,7 @@ fn empty_state(app: &mut App, ui: &mut egui::Ui, body: Rect) {
     child.add_space(4.0);
     child.label(text(Type::Caption, msg));
     child.add_space(6.0);
-    if k.is_some_and(|(has, _)| has) && child.button(tr!("Create Motion Tween")).clicked() {
+    if k.is_some_and(|(has, _)| has) && child.press(tr!("Create Motion Tween")).clicked() {
         app.run("timeline.create_motion_tween", json!({}));
     }
 }

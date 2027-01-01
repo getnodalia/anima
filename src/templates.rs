@@ -5,6 +5,7 @@
 
 use crate::a11y::Named;
 use crate::app::App;
+use crate::own::{Button, Controls as _, Field};
 use crate::theme::{FORM_LABEL_DOCK, T, Type, form_row, text};
 use anima_engine::cmds_template::{self, UserTemplate};
 use anima_engine::doc::templates::{TEMPLATES, Template};
@@ -229,7 +230,7 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(6.0);
             }
             form_row(ui, FORM_LABEL_DOCK, tr!("Name"), |ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Template name"));
+                let r = ui.add(Field::line(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Template name"));
                 if d.focus {
                     r.request_focus();
                     d.focus = false;
@@ -239,16 +240,12 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
                 }
             });
             form_row(ui, FORM_LABEL_DOCK, tr!("Category"), |ui| {
-                ui.add(egui::TextEdit::singleline(&mut d.category).desired_width(f32::INFINITY)).named(tr!("Template category"));
+                ui.add(Field::line(&mut d.category).desired_width(f32::INFINITY)).named(tr!("Template category"));
             });
             ui.horizontal_wrapped(|ui| {
                 ui.add_space(FORM_LABEL_DOCK);
                 for c in &cats {
-                    if ui
-                        .selectable_label(d.category.trim().eq_ignore_ascii_case(c), c.as_str())
-                        .on_hover_text(tr!("Save it in this category"))
-                        .clicked()
-                    {
+                    if ui.choice(d.category.trim().eq_ignore_ascii_case(c), c.as_str()).on_hover_text(tr!("Save it in this category")).clicked() {
                         d.category = c.clone();
                     }
                 }
@@ -269,10 +266,10 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
             ui.label(text(Type::Caption, tr!("The template keeps the document as it is now. The open document doesn't change.")));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.add_enabled(target.is_ok(), egui::Button::new(tr!("Save Template"))).clicked() {
+                if ui.add_enabled(target.is_ok(), Button::new(tr!("Save Template"))).clicked() {
                     submit = true;
                 }
-                if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     cancel = true;
                 }
             });

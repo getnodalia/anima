@@ -1,6 +1,7 @@
 //! Menu bar generated from the engine's command registry, plus a few view-only items.
 
 use crate::app::App;
+use crate::own::{Button, Controls as _};
 use crate::platform::{self, Os};
 use crate::theme::{Type, text};
 use anima_engine::{CommandSpec, commands};
@@ -32,7 +33,7 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> f32 {
     egui::MenuBar::new().ui(ui, |ui| {
         if platform::OS == Os::Mac {
             // The application menu, as every Mac app has (About, Settings, Quit).
-            ui.menu_button(text(Type::Body, "Ánima").strong(), |ui| {
+            ui.menu(text(Type::Body, "Ánima").strong(), |ui| {
                 ui.set_min_width(220.0);
                 if ui_item(ui, tr!("About Ánima"), "", None) {
                     app.show_about = true;
@@ -54,7 +55,7 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> f32 {
             } else {
                 egui::WidgetText::from(label.as_str())
             };
-            let r = ui.menu_button(title, |ui| {
+            let r = ui.menu(title, |ui| {
                 ui.set_min_width(230.0);
                 // The menu's own area, which egui leaves anonymous: a menu named by its title.
                 ui.ctx().accesskit_node_builder(ui.layer_id().id.with("move"), |n| {
@@ -81,7 +82,7 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> f32 {
 pub fn column(app: &mut App, ui: &mut egui::Ui) {
     let cmds = commands();
     for (top, label) in TOP_MENUS.into_iter().zip(top_labels()) {
-        ui.menu_button(label.as_str(), |ui| {
+        ui.menu(label.as_str(), |ui| {
             ui.set_min_width(230.0);
             ui.ctx().accesskit_node_builder(ui.layer_id().id.with("move"), |n| {
                 n.set_role(egui::accesskit::Role::Menu);
@@ -548,7 +549,7 @@ fn item(app: &mut App, ui: &mut egui::Ui, spec: &CommandSpec) {
         Some(false) => format!("   {label}"),
         None => label,
     };
-    let button = egui::Button::new(label).shortcut_text(text(Type::Key, platform::shortcut_label(app.keymap.primary(spec.id).unwrap_or(""))));
+    let button = Button::new(label).shortcut_text(text(Type::Key, platform::shortcut_label(app.keymap.primary(spec.id).unwrap_or(""))));
     // What this build can't do stays in its usual place, dimmed, saying why (the web build).
     let missing = platform::unavailable(spec.id);
     let r = ui.add_enabled(enabled(app, spec.id) && missing.is_none(), button);
@@ -584,7 +585,7 @@ pub fn cmd_item(app: &mut App, ui: &mut egui::Ui, id: &str) {
 /// already in the interface language (`tr!`).
 pub fn check_item(ui: &mut egui::Ui, label: &str, checked: bool, enabled: bool) -> bool {
     let label = if checked { format!("✔ {label}") } else { format!("   {label}") };
-    let clicked = ui.add_enabled(enabled, egui::Button::new(label)).clicked();
+    let clicked = ui.add_enabled(enabled, Button::new(label)).clicked();
     if clicked {
         pressed(ui);
         ui.close();
@@ -599,7 +600,7 @@ fn ui_item(ui: &mut egui::Ui, label: &str, shortcut: &str, checked: Option<bool>
         Some(false) => format!("   {label}"),
         None => label.to_string(),
     };
-    let clicked = ui.add(egui::Button::new(label_text).shortcut_text(text(Type::Key, platform::shortcut_label(shortcut)))).clicked();
+    let clicked = ui.add(Button::new(label_text).shortcut_text(text(Type::Key, platform::shortcut_label(shortcut)))).clicked();
     if clicked {
         pressed(ui);
         ui.close();
@@ -613,7 +614,7 @@ fn registry_items(app: &mut App, ui: &mut egui::Ui, top: &str, cmds: &[CommandSp
         item(app, ui, spec);
         if spec.id == "file.open" {
             // Below Open, as in Animate: the recent files, and the start screen (ADR 0059).
-            ui.menu_button(tr!("Open Recent"), |ui| crate::recent::menu(app, ui));
+            ui.menu(tr!("Open Recent"), |ui| crate::recent::menu(app, ui));
             if ui_item(ui, tr!("Start Screen"), "", None) {
                 crate::start::open(app);
             }
@@ -629,7 +630,7 @@ fn registry_items(app: &mut App, ui: &mut egui::Ui, top: &str, cmds: &[CommandSp
     }
     for sub in subs {
         let path = format!("{top}/{sub}");
-        ui.menu_button(crate::i18n::t(sub), |ui| {
+        ui.menu(crate::i18n::t(sub), |ui| {
             ui.set_min_width(220.0);
             for spec in cmds.iter().filter(|c| c.menu == path) {
                 item(app, ui, spec);
@@ -700,14 +701,14 @@ pub(crate) fn menu_contents(app: &mut App, ui: &mut egui::Ui, top: &str, cmds: &
             if ui_item(ui, tr!("Edit Multiple Frames"), "", Some(app.onion.edit_multiple)) {
                 crate::onion::toggle_edit_multiple(app);
             }
-            ui.menu_button(tr!("Onion Skin Options"), |ui| crate::onion::menu(app, ui));
+            ui.menu(tr!("Onion Skin Options"), |ui| crate::onion::menu(app, ui));
             if ui_item(ui, tr!("Clip Content Outside the Stage"), "", Some(app.view.clip_to_stage)) {
                 app.view.clip_to_stage = !app.view.clip_to_stage;
             }
             if ui_item(ui, tr!("Preview Through Camera"), "", Some(app.camera_preview)) {
                 app.toggle_camera_preview();
             }
-            ui.menu_button(tr!("Stage Rendering"), |ui| {
+            ui.menu(tr!("Stage Rendering"), |ui| {
                 for (mode, name, tip) in crate::prefs::RenderMode::ALL {
                     if ui_item(ui, crate::i18n::t(name), "", Some(app.prefs.render_mode == mode)) {
                         let mut p = app.prefs.clone();
@@ -754,7 +755,7 @@ pub(crate) fn menu_contents(app: &mut App, ui: &mut egui::Ui, top: &str, cmds: &
         }
         "Window" => {
             // Workspaces (ADR 0075): the built-in ones, yours, Save and Reset.
-            ui.menu_button(tr!("Workspace"), |ui| {
+            ui.menu(tr!("Workspace"), |ui| {
                 let current = app.prefs.workspaces.current.clone();
                 for key in app.prefs.workspaces.keys() {
                     let name = crate::i18n::t_dyn(crate::dock::Workspaces::name(&key)).into_owned();

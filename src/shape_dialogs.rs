@@ -5,6 +5,7 @@
 
 use crate::a11y::Named;
 use crate::app::App;
+use crate::own::{Controls as _, Number};
 use crate::theme::{FORM_LABEL_DIALOG, Type, form_row, text, with_type};
 use anima_engine::cmds_shape::{DEFAULT_STEPS, MAX_DISTANCE};
 use anima_engine::geom::outline::MAX_SOFTEN_STEPS;
@@ -106,7 +107,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     Kind::Soften => tr!("How wide the soft edge is, in stage pixels"),
                 };
                 let r = with_type(ui, Type::Data, |ui| {
-                    ui.add(egui::DragValue::new(&mut d.values.distance).range(0.05..=MAX_DISTANCE).suffix(" px").speed(0.25).max_decimals(2))
+                    ui.add(Number::new(&mut d.values.distance).range(0.05..=MAX_DISTANCE).suffix(" px").speed(0.25).max_decimals(2))
                 })
                 .named(tr!("Distance"))
                 .on_hover_text(tip);
@@ -120,7 +121,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             });
             if d.kind == Kind::Soften {
                 form_row(ui, FORM_LABEL_DIALOG, tr!("Steps"), |ui| {
-                    let r = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut d.values.steps).range(1..=MAX_SOFTEN_STEPS).speed(0.1)))
+                    let r = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut d.values.steps).range(1..=MAX_SOFTEN_STEPS).speed(0.1)))
                         .named(tr!("Number of steps"))
                         .on_hover_text(tr!("How many bands the soft edge is made of: more are smoother, and more shapes to draw"));
                     if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
@@ -139,8 +140,8 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                             (tr!("The soft edge is added round the fill"), tr!("The soft edge is taken from the fill, which keeps its size"))
                         }
                     };
-                    ui.radio_value(&mut d.values.inset, false, tr!("Expand")).on_hover_text(out);
-                    ui.radio_value(&mut d.values.inset, true, tr!("Inset")).on_hover_text(inward);
+                    crate::theme::radio_value(ui, &mut d.values.inset, false, tr!("Expand")).on_hover_text(out);
+                    crate::theme::radio_value(ui, &mut d.values.inset, true, tr!("Inset")).on_hover_text(inward);
                 });
             });
             if d.kind == Kind::Soften {
@@ -151,10 +152,10 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.button(tr!("OK")).clicked() {
+                if ui.press(tr!("OK")).clicked() {
                     submit = true;
                 }
-                if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     cancel = true;
                 }
             });

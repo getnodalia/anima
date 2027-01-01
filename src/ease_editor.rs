@@ -17,6 +17,7 @@
 
 use crate::a11y::{self, Named};
 use crate::app::App;
+use crate::own::{Button, Combo, Controls as _, Field, Number};
 use crate::theme::{SQUARE, T, Type, font, text, with_type};
 use anima_engine::cmds_ease::{ease_target, read, saved_name};
 use anima_engine::doc::{CustomEase, Document, EaseDir, EaseFamily, EaseGroup, Easing, Handle, Property, TweenKind};
@@ -171,14 +172,13 @@ pub enum Picked {
 /// The ease menu (see the module docs), showing `current`; `name` is its accessible name.
 pub fn picker(app: &App, ui: &mut egui::Ui, menu: &str, current: &Easing, width: f32, name: &str) -> Option<Picked> {
     let mut out = None;
-    let r = egui::ComboBox::from_id_salt(menu).width(width).height(560.0).selected_text(label(&app.s.doc, current)).show_ui(ui, |ui| {
+    let r = Combo::new(menu).width(width).height(560.0).selected_text(label(&app.s.doc, current)).show_ui(ui, |ui| {
         ui.set_min_width(4.0 * THUMB.x + 80.0);
-        if ui.selectable_label(*current == Easing::Linear, tr!("No Ease")).clicked() {
+        if ui.choice(*current == Easing::Linear, tr!("No Ease")).clicked() {
             out = Some(Picked::Ease(json!("Linear")));
         }
         let classic = matches!(current, Easing::Classic(_));
-        if ui.selectable_label(classic, tr!("Classic Ease")).on_hover_text(tr!("One strength: −100 eases in, +100 eases out")).clicked() && !classic
-        {
+        if ui.choice(classic, tr!("Classic Ease")).on_hover_text(tr!("One strength: −100 eases in, +100 eases out")).clicked() && !classic {
             out = Some(Picked::Ease(json!({"classic": -50})));
         }
         ui.separator();
@@ -197,7 +197,7 @@ pub fn picker(app: &App, ui: &mut egui::Ui, menu: &str, current: &Easing, width:
             ui.separator();
             ui.label(text(Type::Heading, tr!("Saved eases")));
             for s in app.s.doc.eases.iter() {
-                if ui.selectable_label(*current == s.ease, &s.name).clicked() {
+                if ui.choice(*current == s.ease, &s.name).clicked() {
                     out = Some(Picked::Ease(json!({"saved": s.name})));
                 }
             }
@@ -206,7 +206,7 @@ pub fn picker(app: &App, ui: &mut egui::Ui, menu: &str, current: &Easing, width:
             out = Some(p);
         }
         ui.separator();
-        if ui.button(tr!("Edit Ease…")).on_hover_text(tr!("Shape the curve point by point, save it, copy it to other tweens")).clicked() {
+        if ui.press(tr!("Edit Ease…")).on_hover_text(tr!("Shape the curve point by point, save it, copy it to other tweens")).clicked() {
             out = Some(Picked::Edit);
         }
     });
@@ -259,7 +259,7 @@ fn thumb(ui: &mut egui::Ui, e: &Easing, on: bool, name: &str) -> egui::Response 
         rect,
         T.rc(),
         if on {
-            T.accent_dim
+            T.row_selected
         } else if resp.hovered() {
             T.hover
         } else {
@@ -386,7 +386,7 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
                     ui.add_space(8.0);
                     for g in EaseGroup::ALL {
                         let on = ed.group == Some(g);
-                        if ui.selectable_label(on, crate::i18n::t(g.label())).on_hover_text(label(&app.s.doc, tw.ease(g))).clicked() && !on {
+                        if ui.choice(on, crate::i18n::t(g.label())).on_hover_text(label(&app.s.doc, tw.ease(g))).clicked() && !on {
                             ed.group = Some(g);
                             ed.selected = None;
                         }
@@ -413,7 +413,7 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
         if let Easing::Classic(s) = ease {
             let mut v = *s;
             ui.label(text(Type::Label, tr!("Strength")));
-            let r = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut v).range(-100.0..=100.0).speed(1.0).max_decimals(0)))
+            let r = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut v).range(-100.0..=100.0).speed(1.0).max_decimals(0)))
                 .named(tr!("Classic ease strength"));
             if r.changed() {
                 crate::panels::live(app, tr_noop!("Ease"), "ease.set", ed.with(json!({"easing": {"classic": v}})));
@@ -435,9 +435,9 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
                 let (mut x, mut y) = (p.at.x * 100.0, p.at.y * 100.0);
                 ui.add_enabled_ui(!end, |ui| {
                     ui.label(text(Type::Label, tr!("Time")));
-                    let rx = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut x).range(0.0..=100.0).speed(0.5).max_decimals(1).suffix(" %"))).named(tr!("Point time"));
+                    let rx = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut x).range(0.0..=100.0).speed(0.5).max_decimals(1).suffix(" %"))).named(tr!("Point time"));
                     ui.label(text(Type::Label, tr!("Value")));
-                    let ry = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut y).range(-1000.0..=1000.0).speed(0.5).max_decimals(1).suffix(" %"))).named(tr!("Point value"));
+                    let ry = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut y).range(-1000.0..=1000.0).speed(0.5).max_decimals(1).suffix(" %"))).named(tr!("Point value"));
                     if rx.changed() || ry.changed() {
                         crate::panels::live(app, tr_noop!("Ease point"), "ease.move_point", ed.with(json!({"index": i, "x": x / 100.0, "y": y / 100.0})));
                     }
@@ -445,7 +445,7 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
                     if crate::theme::checkbox(ui, &mut smooth, tr!("Smooth")).on_hover_text(tr!("Handles in line (S); off: a corner")).changed() {
                         app.run("ease.convert_point", ed.with(json!({"index": i, "smooth": smooth})));
                     }
-                    if ui.button(tr!("Delete Point")).on_hover_text(tr!("Delete or right-click; the ends stay")).clicked() {
+                    if ui.press(tr!("Delete Point")).on_hover_text(tr!("Delete or right-click; the ends stay")).clicked() {
                         app.run("ease.delete_point", ed.with(json!({"index": i})));
                         ed.selected = None;
                     }
@@ -462,12 +462,12 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
         let saving_saved = matches!(ed.target, EaseTarget::Saved(_));
         if !saving_saved {
             ui.label(text(Type::Label, tr!("Save as")));
-            ui.add(egui::TextEdit::singleline(&mut ed.save_name).desired_width(140.0).hint_text(tr!("Name"))).named(tr!("Saved ease name"));
+            ui.add(Field::line(&mut ed.save_name).desired_width(140.0).hint_text(tr!("Name"))).named(tr!("Saved ease name"));
             let name = ed.save_name.trim().to_string();
             let exists = app.s.doc.eases.iter().any(|e| e.name.eq_ignore_ascii_case(&name));
             let button = if exists { tr!("Replace") } else { tr!("Save") };
             if ui
-                .add_enabled(!name.is_empty(), egui::Button::new(button))
+                .add_enabled(!name.is_empty(), Button::new(button))
                 .on_hover_text(tr!("Keep this ease in the document, with the presets, for any tween"))
                 .clicked()
             {
@@ -475,20 +475,20 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
             }
             ui.separator();
         }
-        if ui.button(tr!("Copy Ease")).clicked() {
+        if ui.press(tr!("Copy Ease")).clicked() {
             app.run("ease.copy", ed.params());
         }
-        if ui.add_enabled(app.s.ease_clipboard.is_some(), egui::Button::new(tr!("Paste Ease"))).clicked() {
+        if ui.add_enabled(app.s.ease_clipboard.is_some(), Button::new(tr!("Paste Ease"))).clicked() {
             app.run("ease.paste", ed.params());
             ed.selected = None;
         }
-        if ui.button(tr!("Reset")).on_hover_text(tr!("No ease: a steady speed")).clicked() {
+        if ui.press(tr!("Reset")).on_hover_text(tr!("No ease: a steady speed")).clicked() {
             app.run("ease.set", ed.with(json!({"easing": "Linear"})));
             ed.selected = None;
         }
         if let EaseTarget::Saved(n) = ed.target.clone()
             && ui
-                .button(tr!("Delete Saved Ease"))
+                .press(tr!("Delete Saved Ease"))
                 .on_hover_text(tr!("Tweens using it keep their curves ({undo} to undo)", undo = app.undo_key()))
                 .clicked()
         {
@@ -500,7 +500,7 @@ fn body(app: &mut App, ed: &mut EaseEditor, ui: &mut egui::Ui, ease: &Easing) {
             ui.label(text(Type::Caption, tr!("Saved:")));
             for s in app.s.doc.eases.iter().map(|s| s.name.clone()).collect::<Vec<_>>() {
                 let on = ed.target == EaseTarget::Saved(s.clone());
-                if ui.selectable_label(on, &s).on_hover_text(tr!("Edit this saved ease")).clicked() && !on {
+                if ui.choice(on, &s).on_hover_text(tr!("Edit this saved ease")).clicked() && !on {
                     ed.target = EaseTarget::Saved(s);
                     ed.group = None;
                     ed.selected = None;

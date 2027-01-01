@@ -5,6 +5,7 @@
 //! window's title bar too: its empty space drags the window and the round controls take its end.
 
 use crate::app::App;
+use crate::own::{Button, Controls as _};
 use crate::theme::{T, Type, font};
 use egui::{Rect, Role, Sense, pos2, vec2};
 
@@ -53,7 +54,7 @@ fn main_menu(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
             crate::menus::column(app, ui);
             ui.separator();
         }
-        ui.menu_button(tr!("Workspaces"), |ui| workspace_items(app, ui));
+        ui.menu(tr!("Workspaces"), |ui| workspace_items(app, ui));
         ui.separator();
         let entries = [
             (Entry::About, tr!("About Ánima"), ""),
@@ -66,7 +67,7 @@ fn main_menu(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
                 ui.separator();
             }
             let keys = if keys.is_empty() { String::new() } else { crate::platform::shortcut_label(keys) };
-            let row = ui.add(egui::Button::new(label).shortcut_text(keys).min_size(vec2(0.0, 26.0)));
+            let row = ui.add(Button::new(label).shortcut_text(keys).min_size(vec2(0.0, 26.0)));
             if row.clicked() {
                 chosen = Some(entry);
                 ui.close();
@@ -88,22 +89,22 @@ fn workspace_items(app: &mut App, ui: &mut egui::Ui) {
     let current = app.prefs.workspaces.current.clone();
     for key in app.prefs.workspaces.keys() {
         let name = crate::i18n::t_dyn(crate::dock::Workspaces::name(&key)).into_owned();
-        if ui.add(egui::Button::new(name).selected(key == current).min_size(vec2(0.0, 24.0))).clicked() {
+        if ui.add(Button::new(name).selected(key == current).min_size(vec2(0.0, 24.0))).clicked() {
             app.switch_workspace(&key);
             ui.close();
         }
     }
     ui.separator();
-    if ui.button(tr!("Reset Workspace")).clicked() {
+    if ui.press(tr!("Reset Workspace")).clicked() {
         app.reset_workspace();
         ui.close();
     }
-    if ui.button(tr!("Save Workspace…")).clicked() {
+    if ui.press(tr!("Save Workspace…")).clicked() {
         app.prompt =
             Some(crate::app::Prompt { title: tr_noop!("Save Workspace"), cmd: "view.save_workspace", key: "name", text: String::new(), focus: true });
         ui.close();
     }
-    if ui.button(tr!("Manage Workspaces…")).clicked() {
+    if ui.press(tr!("Manage Workspaces…")).clicked() {
         crate::workspaces_window::open(app);
         ui.close();
     }

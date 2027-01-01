@@ -7,11 +7,11 @@
 
 use crate::a11y::{self, Named};
 use crate::app::App;
+use crate::own::{Capsule, Controls as _, Number};
 use crate::theme::{T, TARGET, Type, text, to_color32};
 use anima_engine::doc::camera::{FOCAL, MAX_DEPTH, MIN_DEPTH, parallax};
 use anima_engine::doc::{Layer, LayerKind};
 use egui::{Sense, Stroke, vec2};
-use nodalia_theme::slider::Capsule;
 use serde_json::json;
 
 /// Whether a layer of this kind has a depth (the camera, folders and guides don't).
@@ -38,8 +38,8 @@ pub fn track_depth(u: f32) -> f32 {
 pub fn depth_row(app: &mut App, ui: &mut egui::Ui, layer: &Layer, frame: u32) {
     let mut depth = layer.depth_at(frame);
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(84.0, TARGET * 0.8), egui::Label::new(text(Type::Label, tr!("Depth"))));
-        let r = ui.add(egui::DragValue::new(&mut depth).suffix(" px").speed(2.0).range(MIN_DEPTH..=MAX_DEPTH).max_decimals(0)).named(tr!("Layer depth"));
+        ui.add_sized(vec2(84.0, TARGET * 0.8), egui::Label::new(text(Type::Label, tr!("Depth"))).halign(egui::Align::LEFT));
+        let r = ui.add(Number::new(&mut depth).suffix(" px").speed(2.0).range(MIN_DEPTH..=MAX_DEPTH).max_decimals(0)).named(tr!("Layer depth"));
         if r.on_hover_text(tr!("How far behind the stage this layer is: through the camera a deeper layer moves and zooms less, and draws behind nearer ones. Negative is in front.")).changed() {
             crate::panels::live(app, tr_noop!("Layer Depth"), "layer.set_depth", json!({"layer": layer.id.0, "depth": depth}));
         }
@@ -92,7 +92,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let tl = app.s.doc.timeline(app.s.scene).clone();
     if tl.camera_layer().is_none() {
         ui.label(text(Type::Caption, tr!("Depth works through the camera: deeper layers move and zoom less as it moves.")));
-        if ui.button(tr!("Add Camera")).named(tr!("Add camera")).clicked() {
+        if ui.press(tr!("Add Camera")).named(tr!("Add camera")).clicked() {
             app.run("camera.add", json!({}));
         }
         return;
@@ -138,7 +138,7 @@ fn layer_row(app: &mut App, ui: &mut egui::Ui, layer: &Layer, frame: u32) {
             }
             key_button(app, ui, layer, frame);
             let mut v = depth;
-            if ui.add(egui::DragValue::new(&mut v).suffix(" px").speed(2.0).range(MIN_DEPTH..=MAX_DEPTH).max_decimals(0)).named(&label).changed() {
+            if ui.add(Number::new(&mut v).suffix(" px").speed(2.0).range(MIN_DEPTH..=MAX_DEPTH).max_decimals(0)).named(&label).changed() {
                 crate::panels::live(app, tr_noop!("Layer Depth"), "layer.set_depth", json!({"layer": layer.id.0, "depth": v}));
             }
         });
@@ -147,20 +147,24 @@ fn layer_row(app: &mut App, ui: &mut egui::Ui, layer: &Layer, frame: u32) {
     ui.horizontal(|ui| {
         ui.add_space(14.0);
         let width = (ui.available_width() - 4.0).max(48.0);
-        let (row, resp) = ui.allocate_exact_size(vec2(width, TARGET * 0.8), Sense::click_and_drag());
-        let track = row.shrink2(vec2(Capsule::overhang(row.height()), 0.0));
-        // The bar starts on the stage plane.
-        Capsule::new(track, track_pos(depth)).from(track_pos(0.0)).height(row.height()).paint(ui, &resp);
-        a11y::control(ui, &resp, egui::Role::Slider, &label, None);
-        if (resp.dragged() || resp.clicked())
-            && let Some(at) = resp.interact_pointer_pos()
-        {
-            let d = track_depth((at.x - track.left()) / track.width().max(1.0));
+        let (id, row) = ui.allocate_space(vec2(width, TARGET * 0.8));
+        // Along the track, from the stage plane, where the bar starts.
+        let stage = f64::from(track_pos(0.0));
+        let along = f64::from(track_pos(depth)) - stage;
+        let shown = Capsule::new(&label, along, (-stage, 1.0 - stage)).show(ui, id, row, crate::own::look());
+        // The depth itself to a screen reader, not where it sits on the track.
+        ui.ctx().accesskit_node_builder(id, |node| {
+            node.set_numeric_value(depth.into());
+            node.set_min_numeric_value(MIN_DEPTH.into());
+            node.set_max_numeric_value(MAX_DEPTH.into());
+        });
+        if let Some(change) = shown.change {
+            let d = track_depth((change.value + stage) as f32);
             if d != depth {
                 crate::panels::live(app, tr_noop!("Layer Depth"), "layer.set_depth", json!({"layer": layer.id.0, "depth": d}));
             }
         }
-        if resp.drag_stopped() {
+        if shown.released {
             app.s.end_gesture();
         }
     });

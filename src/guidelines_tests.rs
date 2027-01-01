@@ -104,7 +104,8 @@ fn palette_failures(name: &str, t: &crate::theme::Tokens) -> Vec<String> {
         need(&format!("ok on {s}"), t.ok, bg, 4.5);
     }
     need("text on hover", t.text, t.hover, 4.5);
-    need("text on a selected row (accent_dim)", t.text, t.accent_dim, 4.5);
+    need("text on a selected row", t.text, t.row_selected, 4.5);
+    need("text_dim on a selected row", t.text_dim, t.row_selected, 4.5);
     need("text on row_active", t.text, t.row_active, 4.5);
     // Icons at rest and under the pointer, and on the active tool's block.
     need("icon on panel", t.icon, t.panel, 4.5);

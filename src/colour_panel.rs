@@ -13,6 +13,7 @@
 
 use crate::a11y::{self, Named};
 use crate::app::App;
+use crate::own::{Button, Combo, Controls as _, Number};
 use crate::theme::{T, Type, text, to_color32, with_type};
 use anima_engine::doc::{ElementKind, GradientStop, MAX_FOCAL, MAX_GRADIENT_STOPS, Paint, Rgba, Spread, ramp_at};
 use egui::{Id, Key, Rect, Response, Role, Sense, Stroke, StrokeKind, pos2, vec2};
@@ -183,7 +184,7 @@ pub fn fill_picker(ui: &mut egui::Ui, popup: Id, paint: Option<&Paint>, bitmaps:
     ui.horizontal(|ui| {
         for (key, label, tip) in kinds() {
             let usable = key != "bitmap" || !bitmaps.is_empty();
-            let r = ui.add_enabled(usable, egui::Button::selectable(pick == key, label)).named(&tr!("Fill type: {kind}", kind = tip));
+            let r = ui.add_enabled(usable, Button::choice(pick == key, label)).named(&tr!("Fill type: {kind}", kind = tip));
             let r = if usable {
                 r.on_hover_text(tip)
             } else {
@@ -231,12 +232,12 @@ pub fn fill_picker(ui: &mut egui::Ui, popup: Id, paint: Option<&Paint>, bitmaps:
             let mut want = current;
             ui.horizontal(|ui| {
                 ui.label(tr!("Bitmap"));
-                egui::ComboBox::from_id_salt(popup.with("fill_bitmap"))
+                Combo::new(popup.with("fill_bitmap"))
                     .width(180.0)
                     .selected_text(bitmaps.iter().find(|c| c.0 == current).map_or_else(|| tr!("missing bitmap").to_string(), |c| c.1.clone()))
                     .show_ui(ui, |ui| {
                         for (id, name) in bitmaps {
-                            ui.selectable_value(&mut want, *id, name.as_str());
+                            ui.choose(&mut want, *id, name.as_str());
                         }
                     })
                     .response
@@ -300,7 +301,7 @@ fn gradient(ui: &mut egui::Ui, popup: Id, stops: &[GradientStop], spread: Spread
             (Spread::Reflect, tr!("Reflect"), tr!("Past its ends the gradient mirrors back and forth")),
             (Spread::Repeat, tr!("Repeat"), tr!("Past its ends the gradient starts again")),
         ] {
-            ui.selectable_value(&mut sp, s, label).on_hover_text(tip);
+            ui.choose(&mut sp, s, label).on_hover_text(tip);
         }
     });
     if sp != spread {
@@ -319,7 +320,7 @@ fn gradient(ui: &mut egui::Ui, popup: Id, stops: &[GradientStop], spread: Spread
             ui.label(tr!("Focal point"));
             let mut pct = f * 100.0;
             let lim = MAX_FOCAL * 100.0;
-            let r = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut pct).suffix(" %").speed(0.5).range(-lim..=lim).max_decimals(0)));
+            let r = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut pct).suffix(" %").speed(0.5).range(-lim..=lim).max_decimals(0)));
             if r.named(tr!("Focal point"))
                 .on_hover_text(tr!(
                     "Where the ramp starts, from the centre along the gradient's axis (drag the triangle with the Gradient Transform tool)"
@@ -532,13 +533,13 @@ fn stop_bar(ui: &mut egui::Ui, popup: Id, stops: &mut Vec<GradientStop>) -> Opti
         ui.horizontal(|ui| {
             ui.label(tr!("Stop {stop} at", stop = sel + 1));
             let mut pct = st.offset * 100.0;
-            let r = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut pct).suffix(" %").speed(0.5).range(0.0..=100.0).max_decimals(0)));
+            let r = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut pct).suffix(" %").speed(0.5).range(0.0..=100.0).max_decimals(0)));
             if r.named(tr!("Colour stop position")).changed() {
                 st.offset = (pct / 100.0).clamp(0.0, 1.0);
                 changed = Some((tr_noop!("Move colour stop"), true));
             }
             if ui
-                .add_enabled(n > 2, egui::Button::new(tr!("Remove")).small())
+                .add_enabled(n > 2, Button::new(tr!("Remove")).small())
                 .named(tr!("Remove colour stop"))
                 .on_hover_text(tr!("Remove this colour stop (or drag it off the bar)"))
                 .clicked()

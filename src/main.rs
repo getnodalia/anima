@@ -69,6 +69,7 @@ mod motion_editor;
 mod motion_path;
 mod movie_explorer;
 mod onion;
+mod own;
 mod panels;
 mod pathtools;
 mod platform;

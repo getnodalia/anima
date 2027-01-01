@@ -4,6 +4,7 @@
 
 use crate::a11y::Named;
 use crate::app::App;
+use crate::own::{Area, Combo, Controls as _, Field};
 use crate::theme::{FORM_LABEL_DOCK, Type, form_row, text};
 use anima_engine::doc::{Document, FolderId, LibraryEntry, SymbolKind};
 use egui::Key;
@@ -94,7 +95,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             }
             ui.set_min_width(380.0);
             form_row(ui, FORM_LABEL_DOCK, tr!("Name"), |ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Symbol name"));
+                let r = ui.add(Field::line(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Symbol name"));
                 if d.focus {
                     crate::theme::focus_selected(ui, &r, &d.name);
                     d.focus = false;
@@ -104,12 +105,12 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 }
             });
             form_row(ui, FORM_LABEL_DOCK, tr!("Type"), |ui| {
-                egui::ComboBox::from_id_salt("convert_kind")
+                Combo::new("convert_kind")
                     .width(200.0)
                     .selected_text(crate::panels::symbol_kind_label(d.kind))
                     .show_ui(ui, |ui| {
                         for k in KINDS {
-                            if ui.selectable_label(d.kind == k, crate::panels::symbol_kind_label(k)).clicked() {
+                            if ui.choice(d.kind == k, crate::panels::symbol_kind_label(k)).clicked() {
                                 d.kind = k;
                             }
                         }
@@ -118,16 +119,16 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     .set_name(tr!("Symbol type"));
             });
             form_row(ui, FORM_LABEL_DOCK, tr!("Folder"), |ui| {
-                egui::ComboBox::from_id_salt("convert_folder")
+                Combo::new("convert_folder")
                     .width(200.0)
                     .selected_text(folder_label(doc, d.folder))
                     .show_ui(ui, |ui| {
-                        egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
-                            if ui.selectable_label(d.folder.is_none(), tr!("Library (top level)")).clicked() {
+                        Area::vertical().max_height(240.0).show(ui, |ui| {
+                            if ui.choice(d.folder.is_none(), tr!("Library (top level)")).clicked() {
                                 d.folder = None;
                             }
                             for (f, path) in &folders {
-                                if ui.selectable_label(d.folder == Some(*f), path.as_str()).clicked() {
+                                if ui.choice(d.folder == Some(*f), path.as_str()).clicked() {
                                     d.folder = Some(*f);
                                 }
                             }
@@ -153,10 +154,10 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.button(tr!("OK")).clicked() {
+                if ui.press(tr!("OK")).clicked() {
                     submit = true;
                 }
-                if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     cancel = true;
                 }
             });

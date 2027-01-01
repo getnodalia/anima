@@ -7,6 +7,7 @@
 use crate::a11y::{self, Named};
 use crate::app::App;
 use crate::keymap;
+use crate::own::{Area, Button, Controls as _, Field};
 use crate::theme::{T, Type, text};
 use anima_engine::cmds_macro::{self, Saved};
 use serde_json::{Value, json};
@@ -192,7 +193,7 @@ fn save_window(app: &mut App, ctx: &egui::Context) {
             ui.set_min_width(380.0);
             ui.horizontal(|ui| {
                 ui.label(text(Type::Label, tr!("Name")));
-                let r = ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(280.0)).named(tr!("Saved command name"));
+                let r = ui.add(Field::line(&mut d.name).desired_width(280.0)).named(tr!("Saved command name"));
                 if d.focus {
                     r.request_focus();
                     d.focus = false;
@@ -203,7 +204,7 @@ fn save_window(app: &mut App, ctx: &egui::Context) {
             });
             ui.add_space(6.0);
             ui.label(text(Type::Label, trn!("{n} step, run in order as one undo step:", "{n} steps, run in order as one undo step:", d.steps.len())));
-            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+            Area::vertical().max_height(220.0).show(ui, |ui| {
                 for st in &d.steps {
                     ui.horizontal(|ui| {
                         ui.label(text(Type::Data, (st.index + 1).to_string()).color(T.text_dim));
@@ -240,10 +241,10 @@ fn save_window(app: &mut App, ctx: &egui::Context) {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let ok = refused == 0 && !d.name.trim().is_empty();
-                if ui.add_enabled(ok, egui::Button::new(tr!("Save"))).clicked() {
+                if ui.add_enabled(ok, Button::new(tr!("Save"))).clicked() {
                     save = true;
                 }
-                if ui.button(tr!("Cancel")).clicked() {
+                if ui.press(tr!("Cancel")).clicked() {
                     cancel = true;
                 }
             });
@@ -279,7 +280,7 @@ pub fn menu_items(app: &mut App, ui: &mut egui::Ui) {
     let names: Vec<String> = app.macros.list.iter().map(|c| c.name.clone()).collect();
     for name in names {
         let key = crate::platform::shortcut_label(app.keymap.primary(&keymap::macro_id(&name)).unwrap_or(""));
-        if ui.add(egui::Button::new(name.as_str()).shortcut_text(text(Type::Key, key))).clicked() {
+        if ui.add(Button::new(name.as_str()).shortcut_text(text(Type::Key, key))).clicked() {
             ui.input_mut(|i| {
                 i.consume_key(egui::Modifiers::NONE, egui::Key::Enter);
                 i.consume_key(egui::Modifiers::NONE, egui::Key::Space);
@@ -339,15 +340,15 @@ fn manage_window(app: &mut App, ctx: &egui::Context) {
                 if let Some((k, typed)) = &mut renaming
                     && *k == c.name
                 {
-                    let r = ui.add(egui::TextEdit::singleline(typed).desired_width(220.0)).named(&tr!("New name for “{name}”", name = c.name));
+                    let r = ui.add(Field::line(typed).desired_width(220.0)).named(&tr!("New name for “{name}”", name = c.name));
                     if app.macros.manage.focus {
                         r.request_focus();
                         app.macros.manage.focus = false;
                     }
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if ui.button(tr!("Rename")).clicked() || enter {
+                    if ui.press(tr!("Rename")).clicked() || enter {
                         acts.push(Act::Rename(c.name.clone(), typed.trim().to_string()));
-                    } else if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    } else if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         renaming = None;
                     }
                     app.macros.manage.renaming = renaming;
@@ -371,7 +372,7 @@ fn manage_window(app: &mut App, ctx: &egui::Context) {
                 cell(ui, 96.0, &mut |ui| {
                     ui.add(egui::Label::new(text(Type::Key, key.as_str()).color(T.text_dim)).truncate());
                 });
-                if ui.button(tr!("Run")).named(&tr!("Run “{name}”", name = c.name)).on_hover_text(tr!("Run it on the selection (one undo step)")).clicked() {
+                if ui.press(tr!("Run")).named(&tr!("Run “{name}”", name = c.name)).on_hover_text(tr!("Run it on the selection (one undo step)")).clicked() {
                     acts.push(Act::Run(c.name.clone()));
                 }
                 let gap = crate::theme::TARGET + 4.0;
@@ -389,14 +390,14 @@ fn manage_window(app: &mut App, ctx: &egui::Context) {
                 } else {
                     ui.allocate_exact_size(egui::vec2(gap, crate::theme::TARGET), egui::Sense::hover());
                 }
-                if ui.button(tr!("Shortcut…")).named(&tr!("Shortcut for “{name}”", name = c.name)).on_hover_text(tr!("Give it a key in Keyboard Shortcuts")).clicked() {
+                if ui.press(tr!("Shortcut…")).named(&tr!("Shortcut for “{name}”", name = c.name)).on_hover_text(tr!("Give it a key in Keyboard Shortcuts")).clicked() {
                     acts.push(Act::Shortcut(c.name.clone()));
                 }
-                if ui.button(tr!("Rename…")).named(&tr!("Rename “{name}”", name = c.name)).clicked() {
+                if ui.press(tr!("Rename…")).named(&tr!("Rename “{name}”", name = c.name)).clicked() {
                     app.macros.manage.renaming = Some((c.name.clone(), c.name.clone()));
                     app.macros.manage.focus = true;
                 }
-                if ui.button(tr!("Delete…")).named(&tr!("Delete “{name}”", name = c.name)).on_hover_text(tr!("Delete this saved command's file (asks first)")).clicked() {
+                if ui.press(tr!("Delete…")).named(&tr!("Delete “{name}”", name = c.name)).on_hover_text(tr!("Delete this saved command's file (asks first)")).clicked() {
                     acts.push(Act::Delete(c.name.clone()));
                 }
             });
@@ -406,7 +407,7 @@ fn manage_window(app: &mut App, ctx: &egui::Context) {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.button(tr!("Add from File…")).on_hover_text(tr!("Copy a saved command someone shared into your commands")).clicked() {
+            if ui.press(tr!("Add from File…")).on_hover_text(tr!("Copy a saved command someone shared into your commands")).clicked() {
                 app.invoke("macro.import");
             }
             ui.label(text(Type::Path, dir.display().to_string()).color(T.text_faint));

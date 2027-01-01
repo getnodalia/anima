@@ -3,6 +3,7 @@
 use crate::a11y::{self, Named};
 use crate::app::{App, Tool};
 use crate::icons::{self, Icon};
+use crate::own::{Area, Button, Combo, Controls as _, Field, Number};
 use crate::theme::{Section, T, TARGET, TOOL_BUTTON, TOOL_ICON, Type, section, text, to_color32, with_type};
 use anima_engine::doc::{
     ColorEffect, ColorStyle, ElementKind, LibraryItem, LineType, MAX_PATH_OFFSET, Paint, Rgba, SymbolKind, TextKind, evaluate_layer_elements,
@@ -78,24 +79,23 @@ pub fn tools(app: &mut App, ui: &mut egui::Ui, flow: ToolFlow) {
     let area = ui.max_rect();
     // Scrolls (wheel, or Tab to a tool) when a large interface scale leaves too little room.
     // The margin is inside the scroll area, so focus rings drawn around a tool are not clipped.
-    let hidden = egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
     match flow {
         ToolFlow::Column => {
-            egui::ScrollArea::vertical().id_salt("tools").scroll_bar_visibility(hidden).show(ui, |ui| {
+            Area::vertical().id_salt("tools").no_bar().show(ui, |ui| {
                 egui::Frame::NONE
                     .inner_margin(egui::Margin::symmetric(6, 0))
                     .show(ui, |ui| ui.vertical_centered(|ui| tool_items(app, ui, area, flow)));
             });
         }
         ToolFlow::Row => {
-            egui::ScrollArea::horizontal().id_salt("tools_row").scroll_bar_visibility(hidden).show(ui, |ui| {
+            Area::horizontal().id_salt("tools_row").no_bar().show(ui, |ui| {
                 let row =
                     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, 2)).show(ui, |ui| ui.horizontal(|ui| tool_items(app, ui, area, flow)));
                 ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("tools_row_width"), row.response.rect.width()));
             });
         }
         ToolFlow::Grid => {
-            egui::ScrollArea::vertical().id_salt("tools_grid").auto_shrink([false, false]).show(ui, |ui| {
+            Area::vertical().id_salt("tools_grid").auto_shrink([false, false]).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
                     tool_items(app, ui, area, flow);
@@ -336,16 +336,11 @@ pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
         // The scene being edited; the menu switches scenes and manages them.
         let name = app.s.doc.scenes.get(app.s.scene).map_or_else(|| tr!("Scene").to_string(), |s| s.name.clone());
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 1.0;
+            ui.spacing_mut().item_spacing.x = 4.0;
             let inside_symbol = !app.s.editing.is_empty();
 
             if inside_symbol {
-                let label_response = ui.add(egui::Button::new(text(Type::Body, name.clone()).strong()).corner_radius(egui::CornerRadius {
-                    nw: T.radius_control,
-                    ne: 0,
-                    sw: T.radius_control,
-                    se: 0,
-                }));
+                let label_response = ui.add(Button::new(text(Type::Body, name.clone()).strong()));
 
                 #[cfg(test)]
                 ui.ctx().data_mut(|data| {
@@ -359,19 +354,9 @@ pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
                 }
             }
 
-            if inside_symbol {
-                let corners = egui::CornerRadius { nw: 0, ne: T.radius_control, sw: 0, se: T.radius_control };
-
-                let widgets = &mut ui.style_mut().visuals.widgets;
-                widgets.inactive.corner_radius = corners;
-                widgets.hovered.corner_radius = corners;
-                widgets.active.corner_radius = corners;
-                widgets.open.corner_radius = corners;
-            }
-
             let scene_caption = if inside_symbol { String::new() } else { name };
 
-            let scene_response = egui::ComboBox::from_id_salt("scene")
+            let scene_response = Combo::new("scene")
                 .width(if inside_symbol { 32.0 } else { ui.spacing().combo_width })
                 .selected_text(text(Type::Body, scene_caption).strong())
                 .height(480.0)
@@ -380,8 +365,8 @@ pub fn edit_bar(app: &mut App, ui: &mut egui::Ui) {
                     let scenes: Vec<(String, u32)> = app.s.doc.scenes.iter().map(|s| (s.name.clone(), s.timeline.frame_count())).collect();
                     for (i, (n, frames)) in scenes.iter().enumerate() {
                         let r = ui.add(
-                            egui::Button::selectable(i == app.s.scene, n.as_str())
-                                .right_text(text(Type::DataSmall, format!("{frames} f")).color(T.text_faint))
+                            Button::choice(i == app.s.scene, n.as_str())
+                                .shortcut_text(text(Type::DataSmall, format!("{frames} f")).color(T.text_faint))
                                 .min_size(egui::vec2(ui.available_width(), ui.spacing().interact_size.y)),
                         );
                         if r.clicked() && i != app.s.scene {
@@ -452,19 +437,19 @@ pub fn zoom_control(app: &mut App, ui: &mut egui::Ui) {
         let canvas = app.stage_cache.canvas;
         // The presets arrow alone opens the menu, as in Animate: clicking the text never does.
         // The arrow is an icon drawn over a blank button (the fonts may lack an arrow glyph).
-        let arrow = ui.menu_button("  ", |ui| {
-            if ui.selectable_label(false, tr!("Fit in window")).clicked() {
+        let arrow = ui.menu("  ", |ui| {
+            if ui.choice(false, tr!("Fit in window")).clicked() {
                 ui.close();
                 app.view.fit = true;
             }
             // As in Animate (#251): on, the pasteboard is hidden.
-            if ui.selectable_label(app.view.clip_to_stage, tr!("Clip content outside the stage")).clicked() {
+            if ui.choice(app.view.clip_to_stage, tr!("Clip content outside the stage")).clicked() {
                 ui.close();
                 app.view.clip_to_stage = !app.view.clip_to_stage;
             }
             ui.separator();
             for pct in [25.0f32, 50.0, 100.0, 200.0, 400.0, 800.0] {
-                if ui.selectable_label((z * 100.0 - pct).abs() < 0.5, text(Type::Data, format!("{pct:>4.0}%"))).clicked() {
+                if ui.choice((z * 100.0 - pct).abs() < 0.5, text(Type::Data, format!("{pct:>4.0}%"))).clicked() {
                     ui.close();
                     app.zoom_about(canvas, canvas.center(), pct / 100.0);
                 }
@@ -481,9 +466,8 @@ pub fn zoom_control(app: &mut App, ui: &mut egui::Ui) {
         // The percentage itself is typed here: focus to type a value, Enter or focus loss applies it.
         let was_editing = app.zoom_text.is_some();
         let mut value = app.zoom_text.take().unwrap_or_else(|| format!("{:>4.0}%", z * 100.0));
-        let field = with_type(ui, Type::Data, |ui| {
-            ui.add(egui::TextEdit::singleline(&mut value).desired_width(ui.available_width()).char_limit(7)).named(tr!("Zoom"))
-        });
+        let field =
+            with_type(ui, Type::Data, |ui| ui.add(Field::line(&mut value).desired_width(ui.available_width()).char_limit(7)).named(tr!("Zoom")));
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("zoom_field"), field.rect));
         if !was_editing && field.gained_focus() {
             // Type digits over digits, not over the percent sign.
@@ -582,18 +566,18 @@ pub(crate) fn scale_grid_props(app: &mut App, ui: &mut egui::Ui, id: anima_engin
         let (mut l, mut r, mut t, mut b) = (g.left, g.right, g.top, g.bottom);
         let mut changed = None;
         row(ui, tr!("Guides x"), |ui| {
-            if ui.add(egui::DragValue::new(&mut l).range(-limit..=g.right).speed(0.5).max_decimals(1)).named(tr!("Left 9-slice guide")).changed() {
+            if ui.add(Number::new(&mut l).range(-limit..=g.right).speed(0.5).max_decimals(1)).named(tr!("Left 9-slice guide")).changed() {
                 changed = Some(("left", l));
             }
-            if ui.add(egui::DragValue::new(&mut r).range(g.left..=limit).speed(0.5).max_decimals(1)).named(tr!("Right 9-slice guide")).changed() {
+            if ui.add(Number::new(&mut r).range(g.left..=limit).speed(0.5).max_decimals(1)).named(tr!("Right 9-slice guide")).changed() {
                 changed = Some(("right", r));
             }
         });
         row(ui, tr!("Guides y"), |ui| {
-            if ui.add(egui::DragValue::new(&mut t).range(-limit..=g.bottom).speed(0.5).max_decimals(1)).named(tr!("Top 9-slice guide")).changed() {
+            if ui.add(Number::new(&mut t).range(-limit..=g.bottom).speed(0.5).max_decimals(1)).named(tr!("Top 9-slice guide")).changed() {
                 changed = Some(("top", t));
             }
-            if ui.add(egui::DragValue::new(&mut b).range(g.top..=limit).speed(0.5).max_decimals(1)).named(tr!("Bottom 9-slice guide")).changed() {
+            if ui.add(Number::new(&mut b).range(g.top..=limit).speed(0.5).max_decimals(1)).named(tr!("Bottom 9-slice guide")).changed() {
                 changed = Some(("bottom", b));
             }
         });
@@ -640,11 +624,11 @@ pub(crate) fn colour_panel(app: &mut App, ui: &mut egui::Ui) {
     });
     let mut undo = tr_noop!("Colour");
     ui.horizontal_wrapped(|ui| {
-        if ui.button(tr!("Swap")).on_hover_text(tr!("Swap the stroke and fill colours")).clicked() {
+        if ui.press(tr!("Swap")).on_hover_text(tr!("Swap the stroke and fill colours")).clicked() {
             (stroke, fill) = (fill, stroke);
             (stroke_changed, fill_changed, undo) = (true, true, tr_noop!("Swap Colours"));
         }
-        if ui.button(tr!("Black and White")).on_hover_text(tr!("A black stroke and a white fill")).clicked() {
+        if ui.press(tr!("Black and White")).on_hover_text(tr!("A black stroke and a white fill")).clicked() {
             (stroke, fill) = ([0, 0, 0, 255], [255, 255, 255, 255]);
             (stroke_changed, fill_changed, undo) = (true, true, tr_noop!("Black and White"));
         }
@@ -747,18 +731,15 @@ pub(crate) fn history(app: &mut App, ui: &mut egui::Ui) {
     let mut save = false;
     let footer = crate::theme::TARGET + 8.0;
     let tip = tr!("Click to go back to this step · Ctrl+click picks it for Save As Command, Shift+click a range");
-    egui::ScrollArea::vertical()
+    Area::vertical()
         .id_salt("history")
         .max_height((ui.available_height() - footer).max(crate::theme::TARGET))
         .auto_shrink([false, false])
-        .stick_to_bottom(true)
+        .follows()
         .show(ui, |ui| {
             let base = if evicted > 0 { tr!("… older steps freed (memory budget)") } else { tr!("Opened document") };
             if ui
-                .selectable_label(
-                    past.is_empty() && picked.is_empty(),
-                    text(Type::Body, base).color(if evicted > 0 { T.text_faint } else { T.text_dim }),
-                )
+                .choice(past.is_empty() && picked.is_empty(), text(Type::Body, base).color(if evicted > 0 { T.text_faint } else { T.text_dim }))
                 .clicked()
             {
                 target = Some(0);
@@ -771,7 +752,7 @@ pub(crate) fn history(app: &mut App, ui: &mut egui::Ui) {
                 // With steps picked, the picks are highlighted and the current step is marked.
                 let shown = if current && !picked.is_empty() { format!("› {shown}") } else { shown };
                 let t = if undone { text(Type::Body, shown).color(T.text_faint).italics() } else { text(Type::Body, shown) };
-                let r = ui.selectable_label(if picked.is_empty() { current } else { on }, t).on_hover_text(tip);
+                let r = ui.choice(if picked.is_empty() { current } else { on }, t).on_hover_text(tip);
                 if r.clicked() {
                     let m = ui.input(|i| i.modifiers);
                     if m.command || m.shift {
@@ -781,11 +762,11 @@ pub(crate) fn history(app: &mut App, ui: &mut egui::Ui) {
                     }
                 }
                 r.context_menu(|ui| {
-                    if ui.button(if on { tr!("Unpick Step") } else { tr!("Pick for Save As Command") }).clicked() {
+                    if ui.press(if on { tr!("Unpick Step") } else { tr!("Pick for Save As Command") }).clicked() {
                         pick = Some((i, true, false));
                         ui.close();
                     }
-                    if ui.button(tr!("Save As Command…")).clicked() {
+                    if ui.press(tr!("Save As Command…")).clicked() {
                         if !on {
                             pick = Some((i, true, false));
                         }
@@ -801,14 +782,14 @@ pub(crate) fn history(app: &mut App, ui: &mut egui::Ui) {
             ui.add(egui::Label::new(text(Type::Caption, tr!("Ctrl+click steps to save them as a command"))).wrap());
         } else {
             if ui
-                .button(tr!("Save As Command…"))
+                .press(tr!("Save As Command…"))
                 .on_hover_text(tr!("Keep the picked steps as a command in the Commands menu, to run on any selection"))
                 .clicked()
             {
                 save = true;
             }
             ui.label(text(Type::Caption, trn!("{n} step picked", "{n} steps picked", picked.len())));
-            if ui.small_button(tr!("Clear")).on_hover_text(tr!("Unpick every step")).clicked() {
+            if ui.small_press(tr!("Clear")).on_hover_text(tr!("Unpick every step")).clicked() {
                 crate::macros_ui::clear_picks(app);
             }
         }
@@ -941,31 +922,25 @@ fn inspector_header(app: &mut App, ui: &mut egui::Ui, e: Option<&anima_engine::d
     ui.add_space(8.0);
 }
 
-/// A wide capsule slider under a value row; the value while it is being dragged.
+/// A wide slider under a value row, in whole steps; the value it was moved to.
 fn capsule(ui: &mut egui::Ui, value: f64, (min, max): (f64, f64), label: &str) -> Option<f64> {
-    let width = ui.available_width().max(40.0);
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 20.0), egui::Sense::click_and_drag());
-    let at = |v: f64| ((v - min) / (max - min)).clamp(0.0, 1.0) as f32;
-    let knob = rect.height() / 2.0;
-    let x = rect.min.x + knob + at(value) * (rect.width() - 2.0 * knob);
-    let p = ui.painter();
-    p.rect_filled(rect, knob, T.field);
-    p.rect_filled(egui::Rect::from_min_max(rect.min, egui::pos2(x + knob, rect.max.y)), knob, T.accent);
-    p.circle_filled(egui::pos2(x, rect.center().y), knob - 3.0, egui::Color32::WHITE);
-    resp.widget_info(|| egui::WidgetInfo::slider(true, value, label));
-    let pointer = resp.interact_pointer_pos().filter(|_| resp.clicked() || resp.dragged())?;
-    let f = f64::from(((pointer.x - rect.min.x - knob) / (rect.width() - 2.0 * knob).max(1.0)).clamp(0.0, 1.0));
-    Some((min + f * (max - min)).round())
+    let before = ui.spacing().slider_width;
+    ui.spacing_mut().slider_width = ui.available_width().max(40.0);
+    let mut now = value;
+    let look = a11y::SliderLook { step: Some(1.0), height: Some(20.0), ..Default::default() };
+    let moved = a11y::bar(ui, &mut now, min..=max, label, look).changed();
+    ui.spacing_mut().slider_width = before;
+    moved.then_some(now)
 }
 
 /// The Blending row of a movie clip or button instance.
 fn blend_row(app: &mut App, ui: &mut egui::Ui, current: anima_engine::doc::BlendMode, differs: bool) {
     row_prose(ui, tr!("Blending"), |ui| {
-        egui::ComboBox::from_id_salt("prop_blend")
+        Combo::new("prop_blend")
             .selected_text(crate::i18n::t(current.label()))
             .show_ui(ui, |ui| {
                 for mode in anima_engine::doc::BlendMode::ALL {
-                    if ui.selectable_label(mode == current, crate::i18n::t(mode.label())).clicked() && (mode != current || differs) {
+                    if ui.choice(mode == current, crate::i18n::t(mode.label())).clicked() && (mode != current || differs) {
                         app.run("element.set_blend", json!({"mode": mode.key()}));
                     }
                 }
@@ -1006,12 +981,11 @@ fn transform_origin_row(app: &mut App, ui: &mut egui::Ui) {
             Some(k) => tr!("What several selected objects are transformed about. {key} moves to the next choice.", key = k),
             None => tr!("What several selected objects are transformed about. Give Modify › Transform › Next Transformation Origin a key in the shortcut editor to change it from the keyboard.").to_string(),
         };
-        egui::ComboBox::from_id_salt("prop_transform_origin")
+        Combo::new("prop_transform_origin")
             .selected_text(transform_origin_label(current))
             .show_ui(ui, |ui| {
                 for mode in anima_engine::TransformOrigin::ALL {
-                    if ui.selectable_label(mode == current, transform_origin_label(mode)).on_hover_text(transform_origin_tip(mode)).clicked()
-                        && mode != current
+                    if ui.choice(mode == current, transform_origin_label(mode)).on_hover_text(transform_origin_tip(mode)).clicked() && mode != current
                     {
                         app.run("modify.transform_origin", json!({"mode": mode.key()}));
                     }
@@ -1112,11 +1086,11 @@ fn colour_effect_rows(app: &mut App, ui: &mut egui::Ui, fx: &ColorEffect, m: cra
     let cmd = of.command();
     let camera = of == EffectOf::Camera;
     row_prose(ui, tr!("Colour effect"), |ui| {
-        egui::ComboBox::from_id_salt(if camera { "prop_camera_color_style" } else { "prop_color_style" })
+        Combo::new(if camera { "prop_camera_color_style" } else { "prop_color_style" })
             .selected_text(crate::i18n::t(current.label()))
             .show_ui(ui, |ui| {
                 for st in ColorStyle::ALL.into_iter().filter(|st| !camera || *st != ColorStyle::Alpha) {
-                    if ui.selectable_label(st == current, crate::i18n::t(st.label())).clicked() && (st != current || m.style) {
+                    if ui.choice(st == current, crate::i18n::t(st.label())).clicked() && (st != current || m.style) {
                         app.run(cmd, json!({"style": st.key()}));
                     }
                 }
@@ -1177,17 +1151,11 @@ fn colour_effect_rows(app: &mut App, ui: &mut egui::Ui, fx: &ColorEffect, m: cra
                 let mut mv = t.mul.get(i).copied().unwrap_or(1.0) * 100.0;
                 let mut ov = t.add.get(i).copied().unwrap_or(0.0) * 255.0;
                 row(ui, label, |ui| {
-                    if ui.add(egui::DragValue::new(&mut mv).suffix(" %").speed(0.5).range(-100.0..=100.0).max_decimals(0)).named(mul_name).changed() {
+                    if ui.add(Number::new(&mut mv).suffix(" %").speed(0.5).range(-100.0..=100.0).max_decimals(0)).named(mul_name).changed() {
                         set(app, json!({format!("{key}_multiplier"): mv}));
                     }
                     if ui
-                        .add(
-                            egui::DragValue::new(&mut ov)
-                                .custom_formatter(|v, _| format!("{v:+.0}"))
-                                .speed(1.0)
-                                .range(-255.0..=255.0)
-                                .max_decimals(0),
-                        )
+                        .add(Number::new(&mut ov).shows(|v| format!("{v:+.0}")).speed(1.0).range(-255.0..=255.0).max_decimals(0))
                         .named(off_name)
                         .changed()
                     {
@@ -1238,16 +1206,16 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             let (ox, oy) = (b.min.x, b.min.y);
             let (mut bx, mut by) = (ox, oy);
             row(ui, tr!("Position"), |ui| {
-                let a = ui.add(egui::DragValue::new(&mut bx).prefix("X ").speed(1.0).max_decimals(1)).named(tr!("Position X"));
-                let c = ui.add(egui::DragValue::new(&mut by).prefix("Y ").speed(1.0).max_decimals(1)).named(tr!("Position Y"));
+                let a = ui.add(Number::new(&mut bx).prefix("X ").speed(1.0).max_decimals(1)).named(tr!("Position X"));
+                let c = ui.add(Number::new(&mut by).prefix("Y ").speed(1.0).max_decimals(1)).named(tr!("Position Y"));
                 if (a.changed() || c.changed()) && !b.is_empty() {
                     live(app, tr_noop!("Move"), "element.translate", json!({"dx": bx - ox, "dy": by - oy}));
                 }
             });
         } else {
             row(ui, tr!("Position"), |ui| {
-                let a = ui.add(egui::DragValue::new(&mut x).prefix("X ").speed(1.0).max_decimals(1)).named(tr!("Position X"));
-                let b = ui.add(egui::DragValue::new(&mut y).prefix("Y ").speed(1.0).max_decimals(1)).named(tr!("Position Y"));
+                let a = ui.add(Number::new(&mut x).prefix("X ").speed(1.0).max_decimals(1)).named(tr!("Position X"));
+                let b = ui.add(Number::new(&mut y).prefix("Y ").speed(1.0).max_decimals(1)).named(tr!("Position Y"));
                 if a.changed() || b.changed() {
                     live(app, tr_noop!("Move"), "element.set_transform", json!({"x": x, "y": y}));
                 }
@@ -1260,12 +1228,8 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             let (w0, h0) = (sb.max.x - sb.min.x, sb.max.y - sb.min.y);
             let (mut w, mut h) = (w0, h0);
             row(ui, tr!("Size"), |ui| {
-                let a = ui
-                    .add(egui::DragValue::new(&mut w).prefix("W ").speed(1.0).range(SIZE_RANGE).clamp_existing_to_range(false).max_decimals(1))
-                    .named(tr!("Width"));
-                let c = ui
-                    .add(egui::DragValue::new(&mut h).prefix("H ").speed(1.0).range(SIZE_RANGE).clamp_existing_to_range(false).max_decimals(1))
-                    .named(tr!("Height"));
+                let a = ui.add(Number::new(&mut w).prefix("W ").speed(1.0).range(SIZE_RANGE).lenient().max_decimals(1)).named(tr!("Width"));
+                let c = ui.add(Number::new(&mut h).prefix("H ").speed(1.0).range(SIZE_RANGE).lenient().max_decimals(1)).named(tr!("Height"));
                 if (a.changed() || c.changed())
                     && let Some(m) = resize_affine([sb.min.x, sb.min.y, sb.max.x, sb.max.y], w, h)
                 {
@@ -1281,29 +1245,12 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             // rewritten (#116). The engine refuses a scale too near zero.
             // Whole percentages without a decimal ("100 %"), so both fields, the lock and the
             // mixed mark fit beside the label at the dock's default width.
-            let percent =
-                |v: f64, _: std::ops::RangeInclusive<usize>| if (v - v.round()).abs() < 0.05 { format!("{v:.0}") } else { format!("{v:.1}") };
+            let percent = |v: f64| if (v - v.round()).abs() < 0.05 { format!("{v:.0}") } else { format!("{v:.1}") };
             let a = ui
-                .add(
-                    egui::DragValue::new(&mut sx)
-                        .suffix(" %")
-                        .speed(0.5)
-                        .range(-10000.0..=10000.0)
-                        .clamp_existing_to_range(false)
-                        .max_decimals(1)
-                        .custom_formatter(percent),
-                )
+                .add(Number::new(&mut sx).suffix(" %").speed(0.5).range(-10000.0..=10000.0).lenient().max_decimals(1).shows(percent))
                 .named(tr!("Scale width"));
             let b = ui
-                .add(
-                    egui::DragValue::new(&mut sy)
-                        .suffix(" %")
-                        .speed(0.5)
-                        .range(-10000.0..=10000.0)
-                        .clamp_existing_to_range(false)
-                        .max_decimals(1)
-                        .custom_formatter(percent),
-                )
+                .add(Number::new(&mut sy).suffix(" %").speed(0.5).range(-10000.0..=10000.0).lenient().max_decimals(1).shows(percent))
                 .named(tr!("Scale height"));
             // The Scale lock (#304): view state, off by default. On, editing one axis scales
             // the other so the selection keeps its width:height proportion.
@@ -1337,7 +1284,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             live(app, tr_noop!("Scale"), "element.set_transform", json!({"sx": nx / 100.0, "sy": ny / 100.0}));
         }
         row(ui, tr!("Rotation"), |ui| {
-            if ui.add(egui::DragValue::new(&mut rot).suffix("°").speed(0.5).range(-360.0..=360.0).max_decimals(1)).named(tr!("Rotation")).changed() {
+            if ui.add(Number::new(&mut rot).suffix("°").speed(0.5).range(-360.0..=360.0).max_decimals(1)).named(tr!("Rotation")).changed() {
                 live(app, tr_noop!("Rotate"), "element.set_transform", json!({"rotation": rot}));
             }
             mixed(ui, m.rotation);
@@ -1356,21 +1303,15 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                 let tip = tr!(
                     "The transformation point (the white circle Free Transform shows): what this instance turns, scales and skews about, on the stage, here and in tweens. Drag the circle with Free Transform, or set it here"
                 );
-                let a = ui
-                    .add(egui::DragValue::new(&mut px).prefix("X ").speed(1.0).max_decimals(1))
-                    .named(tr!("Transformation point X"))
-                    .on_hover_text(tip);
-                let b = ui
-                    .add(egui::DragValue::new(&mut py).prefix("Y ").speed(1.0).max_decimals(1))
-                    .named(tr!("Transformation point Y"))
-                    .on_hover_text(tip);
+                let a = ui.add(Number::new(&mut px).prefix("X ").speed(1.0).max_decimals(1)).named(tr!("Transformation point X")).on_hover_text(tip);
+                let b = ui.add(Number::new(&mut py).prefix("Y ").speed(1.0).max_decimals(1)).named(tr!("Transformation point Y")).on_hover_text(tip);
                 if a.changed() || b.changed() {
                     live(app, tr_noop!("Move Transformation Point"), "modify.transformation_point", json!({"x": px, "y": py}));
                 }
                 // Back to the centre (double-clicking the circle does the same).
                 ui.spacing_mut().item_spacing.x = 4.0;
                 if ui
-                    .add_enabled(moved, egui::Button::new(text(Type::Label, tr!("Reset"))))
+                    .add_enabled(moved, Button::new(text(Type::Label, tr!("Reset"))))
                     .on_hover_text(tr!("Put the transformation point back at the centre"))
                     .named(tr!("Reset transformation point"))
                     .clicked()
@@ -1404,7 +1345,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             ui.add_space(4.0);
             // How the instance plays: the symbol's type, and a graphic's looping.
             row_prose(ui, tr!("Type"), |ui| {
-                egui::ComboBox::from_id_salt("prop_symkind")
+                Combo::new("prop_symkind")
                     .width(crate::theme::fit(ui, 150.0))
                     .selected_text(symbol_kind_label(kind))
                     .show_ui(ui, |ui| {
@@ -1413,7 +1354,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                             (SymbolKind::Button, "button", tr!("Shows its Up frame")),
                             (SymbolKind::Graphic, "graphic", tr!("Keeps step with the timeline it is on (looping options below)")),
                         ] {
-                            if ui.selectable_label(kind == k, symbol_kind_label(k)).on_hover_text(tip).clicked() && (kind != k || m.kind) {
+                            if ui.choice(kind == k, symbol_kind_label(k)).on_hover_text(tip).clicked() && (kind != k || m.kind) {
                                 // Every selected instance's symbol (ADR 0053), or just this one's.
                                 app.run("symbol.set_kind", if many { json!({"kind": id}) } else { json!({"symbol": symbol.0, "kind": id}) });
                             }
@@ -1437,10 +1378,10 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             let name = app.s.doc.symbol(current).map(|x| x.name.clone()).unwrap_or_default();
             row_prose(ui, tr!("Symbol"), |ui| {
                 ui.label(text(Type::Body, name));
-                ui.menu_button(tr!("Swap…"), |ui| {
-                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                ui.menu(tr!("Swap…"), |ui| {
+                    Area::vertical().max_height(260.0).show(ui, |ui| {
                         for (id, path) in &choices {
-                            if ui.selectable_label(*id == current, path.as_str()).clicked() {
+                            if ui.choice(*id == current, path.as_str()).clicked() {
                                 ui.close();
                                 if *id != current || m.symbol {
                                     app.run("element.swap_symbol", json!({"symbol": id.0}));
@@ -1487,12 +1428,12 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                 ];
                 let current = names.iter().find(|(mode, _, _)| mode == loop_mode).map_or(tr!("Loop"), |(_, _, l)| l);
                 row_prose(ui, tr!("Looping"), |ui| {
-                    egui::ComboBox::from_id_salt("prop_loop")
+                    Combo::new("prop_loop")
                         .width(crate::theme::fit(ui, 150.0))
                         .selected_text(current)
                         .show_ui(ui, |ui| {
                             for (mode, id, l) in names {
-                                if ui.selectable_label(mode == *loop_mode, l).clicked() && (mode != *loop_mode || m.looping) {
+                                if ui.choice(mode == *loop_mode, l).clicked() && (mode != *loop_mode || m.looping) {
                                     app.run("element.set_loop", json!({"loop": id}));
                                 }
                             }
@@ -1503,7 +1444,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                 });
                 let mut first = first_frame + 1;
                 row(ui, tr!("First frame"), |ui| {
-                    let r = ui.add(egui::DragValue::new(&mut first).range(1..=frames.max(1)).speed(0.2)).named(tr!("First frame"));
+                    let r = ui.add(Number::new(&mut first).range(1..=frames.max(1)).speed(0.2)).named(tr!("First frame"));
                     if r.changed() {
                         live(app, tr_noop!("First frame"), "element.set_loop", json!({"first_frame": first.saturating_sub(1)}));
                     }
@@ -1569,7 +1510,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
             }
             row_prose(ui, tr!("Text"), |ui| {
                 if ui
-                    .button(tr!("Edit Text"))
+                    .press(tr!("Edit Text"))
                     .on_hover_text(tr!("Type on the stage (or double-click the text); select characters to style them on their own"))
                     .clicked()
                 {
@@ -1629,14 +1570,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                     app.run("element.set_stroke", json!({"on": on}));
                 }
                 if ui
-                    .add(
-                        egui::DragValue::new(&mut sw)
-                            .suffix(" px")
-                            .speed(0.1)
-                            .range(STROKE_HAIRLINE..=200.0)
-                            .clamp_existing_to_range(false)
-                            .max_decimals(1),
-                    )
+                    .add(Number::new(&mut sw).suffix(" px").speed(0.1).range(STROKE_HAIRLINE..=200.0).lenient().max_decimals(1))
                     .named(tr!("Stroke width"))
                     .on_hover_text(tr!("Stroke width: drag all the way down for a hairline"))
                     .changed()
@@ -1669,7 +1603,7 @@ fn selection_props(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                 (tr!("Duplicate"), "edit.duplicate"),
                 (tr!("Delete"), "edit.delete"),
             ] {
-                if ui.button(label).clicked() {
+                if ui.press(label).clicked() {
                     app.invoke(id);
                 }
             }
@@ -1686,10 +1620,10 @@ fn bitmap_row(app: &mut App, ui: &mut egui::Ui, current: anima_engine::doc::Bitm
     choices.sort_by_key(|(_, p)| p.to_lowercase());
     row_prose(ui, tr!("Bitmap"), |ui| {
         ui.label(text(Type::Body, name));
-        ui.menu_button(tr!("Swap…"), |ui| {
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+        ui.menu(tr!("Swap…"), |ui| {
+            Area::vertical().max_height(260.0).show(ui, |ui| {
                 for (id, path) in &choices {
-                    if ui.selectable_label(*id == current, path.as_str()).clicked() {
+                    if ui.choice(*id == current, path.as_str()).clicked() {
                         ui.close();
                         if *id != current || differs {
                             app.run("element.swap_bitmap", json!({"bitmap": id.0}));
@@ -1715,11 +1649,7 @@ fn text_path_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Eleme
         row_prose(ui, tr!("Path"), |ui| {
             let waiting = app.path_pick == Some(e.id);
             let label = if waiting { tr!("Click a shape…") } else { tr!("Attach to Path") };
-            if ui
-                .selectable_label(waiting, label)
-                .on_hover_text(tr!("Then click a shape on the stage: the text follows its outline (Esc cancels)"))
-                .clicked()
-            {
+            if ui.choice(waiting, label).on_hover_text(tr!("Then click a shape on the stage: the text follows its outline (Esc cancels)")).clicked() {
                 if waiting {
                     app.path_pick = None;
                 } else {
@@ -1734,7 +1664,7 @@ fn text_path_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Eleme
     row(ui, tr!("Path"), |ui| {
         if ui
             .add(
-                egui::DragValue::new(&mut offset)
+                Number::new(&mut offset)
                     .prefix(format!("{} ", tr!("Offset")))
                     .suffix(" px")
                     .speed(0.5)
@@ -1756,7 +1686,7 @@ fn text_path_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Eleme
         {
             app.run("text.path", json!({"flip": flip}));
         }
-        if ui.button(tr!("Release")).on_hover_text(tr!("Back to lines of text, where the text starts")).clicked() {
+        if ui.press(tr!("Release")).on_hover_text(tr!("Back to lines of text, where the text starts")).clicked() {
             app.run("text.release_path", json!({}));
         }
     });
@@ -1787,11 +1717,11 @@ pub(crate) fn line_type_label(lines: LineType) -> &'static str {
 fn text_field_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Element, t: &anima_engine::doc::TextBlock) {
     let kind = t.kind();
     row_prose(ui, tr!("Text type"), |ui| {
-        egui::ComboBox::from_id_salt("prop_text_type")
+        Combo::new("prop_text_type")
             .selected_text(text_kind_label(kind))
             .show_ui(ui, |ui| {
                 for k in TextKind::ALL {
-                    if ui.selectable_label(k == kind, text_kind_label(k)).clicked() && k != kind {
+                    if ui.choice(k == kind, text_kind_label(k)).clicked() && k != kind {
                         app.run("text.field", json!({"type": k.key()}));
                     }
                 }
@@ -1803,15 +1733,14 @@ fn text_field_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
     let Some(f) = &t.field else { return };
     let mut name = e.name.clone();
     row_prose(ui, tr!("Instance"), |ui| {
-        let r = ui
-            .add(egui::TextEdit::singleline(&mut name).desired_width(crate::theme::fit(ui, 150.0)).hint_text(tr!("instance name")))
-            .named(tr!("Instance name"));
+        let r =
+            ui.add(Field::line(&mut name).desired_width(crate::theme::fit(ui, 150.0)).hint_text(tr!("instance name"))).named(tr!("Instance name"));
         if r.on_hover_text(tr!("The name scripts use for the field, as in score_txt.text = \"10\" (letters, digits and _)")).changed() {
             live(app, tr_noop!("Instance name"), "instance.set_name", json!({"element": e.id.0, "name": name}));
         }
     });
     row_prose(ui, tr!("Lines"), |ui| {
-        egui::ComboBox::from_id_salt("prop_text_lines")
+        Combo::new("prop_text_lines")
             .selected_text(line_type_label(f.lines))
             .show_ui(ui, |ui| {
                 for l in LineType::ALL {
@@ -1819,7 +1748,7 @@ fn text_field_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
                     if l == LineType::Password && kind != TextKind::Input {
                         continue;
                     }
-                    if ui.selectable_label(l == f.lines, line_type_label(l)).clicked() && l != f.lines {
+                    if ui.choice(l == f.lines, line_type_label(l)).clicked() && l != f.lines {
                         app.run("text.field", json!({"lines": l.key()}));
                     }
                 }
@@ -1830,14 +1759,14 @@ fn text_field_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
     let (mut w, mut h) = (t.box_width, t.box_height);
     row(ui, tr!("Box"), |ui| {
         if ui
-            .add(egui::DragValue::new(&mut w).prefix("W ").suffix(" px").speed(0.5).range(1.0..=100_000.0).max_decimals(1))
+            .add(Number::new(&mut w).prefix("W ").suffix(" px").speed(0.5).range(1.0..=100_000.0).max_decimals(1))
             .named(tr!("Field width"))
             .changed()
         {
             live(app, tr_noop!("Field size"), "text.field", json!({"width": w}));
         }
         if ui
-            .add(egui::DragValue::new(&mut h).prefix("H ").suffix(" px").speed(0.5).range(1.0..=100_000.0).max_decimals(1))
+            .add(Number::new(&mut h).prefix("H ").suffix(" px").speed(0.5).range(1.0..=100_000.0).max_decimals(1))
             .named(tr!("Field height"))
             .changed()
         {
@@ -1864,7 +1793,7 @@ fn text_field_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
         let mut max = f.max_chars;
         row(ui, tr!("Max characters"), |ui| {
             if ui
-                .add(egui::DragValue::new(&mut max).speed(0.2).range(0..=anima_engine::doc::MAX_FIELD_CHARS as u32))
+                .add(Number::new(&mut max).speed(0.2).range(0..=anima_engine::doc::MAX_FIELD_CHARS as u32))
                 .named(tr!("Max characters"))
                 .on_hover_text(tr!("Most characters a viewer may type (0: no limit)"))
                 .changed()
@@ -1890,9 +1819,8 @@ fn text_field_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elem
 fn instance_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Element, events: &[anima_engine::doc::EventHandler]) {
     let mut name = e.name.clone();
     row_prose(ui, tr!("Instance"), |ui| {
-        let r = ui
-            .add(egui::TextEdit::singleline(&mut name).desired_width(crate::theme::fit(ui, 150.0)).hint_text(tr!("instance name")))
-            .named(tr!("Instance name"));
+        let r =
+            ui.add(Field::line(&mut name).desired_width(crate::theme::fit(ui, 150.0)).hint_text(tr!("instance name"))).named(tr!("Instance name"));
         if r.on_hover_text(tr!("The name actions use to address it (letters, digits and _)")).changed() {
             live(app, tr_noop!("Instance name"), "instance.set_name", json!({"element": e.id.0, "name": name}));
         }
@@ -1905,7 +1833,7 @@ fn instance_rows(app: &mut App, ui: &mut egui::Ui, e: &anima_engine::doc::Elemen
             events.iter().map(|h| crate::i18n::t(h.event.label())).collect::<Vec<_>>().join(", ")
         };
         ui.label(text(Type::Body, what).color(if events.is_empty() { T.text_faint } else { T.text }));
-        if ui.small_button(tr!("Actions…")).on_hover_text(tr!("Edit what it does on clicks and the pointer ({key})", key = key)).clicked() {
+        if ui.small_press(tr!("Actions…")).on_hover_text(tr!("Edit what it does on clicks and the pointer ({key})", key = key)).clicked() {
             crate::actions_panel::open(app, crate::actions_panel::Tab::Instance);
         }
     });
@@ -2004,11 +1932,11 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
     let copied = app.s.filter_clipboard.as_ref().map_or(0, Vec::len);
     let mut naming = app.filter_naming.name.clone();
     row_prose(ui, tr!("Filters"), |ui| {
-        egui::ComboBox::from_id_salt("add_filter")
+        Combo::new("add_filter")
             .selected_text(if list.is_empty() { tr!("None") } else { tr!("Add filter") })
             .show_ui(ui, |ui| {
                 for (kind, label) in Filter::KINDS {
-                    if ui.selectable_label(false, crate::i18n::t(label)).clicked()
+                    if ui.choice(false, crate::i18n::t(label)).clicked()
                         && let Some(f) = Filter::new(kind)
                     {
                         list.push(f.into());
@@ -2026,7 +1954,7 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
                 ui.label(text(Type::Caption, tr!("Built-in")));
             }
             for (name, what, _) in shown.iter().copied() {
-                if ui.button(crate::i18n::t(name)).on_hover_text(tr!("Apply: {filters} (replaces the filters)", filters = what.as_str())).clicked() {
+                if ui.press(crate::i18n::t(name)).on_hover_text(tr!("Apply: {filters} (replaces the filters)", filters = what.as_str())).clicked() {
                     act = Some(FilterAct::Apply((*name).to_string()));
                 }
             }
@@ -2038,13 +1966,13 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
                 ui.label(text(Type::Caption, tr!("No presets yet. Set up filters, then Save as Preset.")));
             }
             for (name, what) in &presets {
-                if ui.button(name.as_str()).on_hover_text(tr!("Apply: {filters} (replaces the filters)", filters = what.as_str())).clicked() {
+                if ui.press(name.as_str()).on_hover_text(tr!("Apply: {filters} (replaces the filters)", filters = what.as_str())).clicked() {
                     act = Some(FilterAct::Apply(name.clone()));
                 }
             }
             ui.separator();
             // Built-in presets can't be deleted: untick one to take it off this menu.
-            ui.menu_button(tr!("Built-in Presets"), |ui| {
+            ui.menu(tr!("Built-in Presets"), |ui| {
                 ui.label(text(Type::Caption, tr!("Untick one to hide it from this menu")));
                 for (name, _, listed) in &builtin {
                     let mut on = *listed;
@@ -2057,34 +1985,34 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
                 }
             });
             if ui
-                .add_enabled(n > 0, egui::Button::new(tr!("Save as Preset…")))
+                .add_enabled(n > 0, Button::new(tr!("Save as Preset…")))
                 .on_hover_text(tr!("Keep these filters under a name, for any document"))
                 .clicked()
             {
                 naming = Some((String::new(), None));
             }
             ui.add_enabled_ui(!presets.is_empty(), |ui| {
-                ui.menu_button(tr!("Rename Preset"), |ui| {
+                ui.menu(tr!("Rename Preset"), |ui| {
                     for (name, _) in &presets {
-                        if ui.button(name.as_str()).clicked() {
+                        if ui.press(name.as_str()).clicked() {
                             naming = Some((name.clone(), Some(name.clone())));
                         }
                     }
                 });
-                ui.menu_button(tr!("Delete Preset"), |ui| {
+                ui.menu(tr!("Delete Preset"), |ui| {
                     for (name, _) in &presets {
-                        if ui.button(name.as_str()).clicked() {
+                        if ui.press(name.as_str()).clicked() {
                             act = Some(FilterAct::Delete(name.clone()));
                         }
                     }
                 });
             });
             ui.separator();
-            if ui.button(tr!("Import Presets…")).on_hover_text(tr!("Add the presets in a filter preset file (.json)")).clicked() {
+            if ui.press(tr!("Import Presets…")).on_hover_text(tr!("Add the presets in a filter preset file (.json)")).clicked() {
                 app.invoke("filter.preset_import");
             }
             if ui
-                .add_enabled(!presets.is_empty(), egui::Button::new(tr!("Export Presets…")))
+                .add_enabled(!presets.is_empty(), Button::new(tr!("Export Presets…")))
                 .on_hover_text(tr!("Write your filter presets to a file, to use on another computer"))
                 .clicked()
             {
@@ -2093,22 +2021,22 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
         });
         let more = crate::timeline::icon_button(ui, tr!("Filter options: copy, paste, enable, disable, remove"), None, Icon::Ellipsis);
         egui::Popup::menu(&more).id(egui::Id::unique("anima.filters.menu")).show(|ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tr!("Copy All Filters"))).clicked() {
+            if ui.add_enabled(n > 0, Button::new(tr!("Copy All Filters"))).clicked() {
                 act = Some(FilterAct::Copy(None));
             }
             let paste =
                 if copied == 0 { tr!("Paste Filters").to_string() } else { trn!("Paste {n} Filter", "Paste {n} Filters", copied as u64, n = copied) };
-            if ui.add_enabled(copied > 0, egui::Button::new(paste)).on_hover_text(tr!("Add the copied filters after these")).clicked() {
+            if ui.add_enabled(copied > 0, Button::new(paste)).on_hover_text(tr!("Add the copied filters after these")).clicked() {
                 act = Some(FilterAct::Paste);
             }
             ui.separator();
-            if ui.add_enabled(list.iter().any(|f| !f.enabled), egui::Button::new(tr!("Enable All"))).clicked() {
+            if ui.add_enabled(list.iter().any(|f| !f.enabled), Button::new(tr!("Enable All"))).clicked() {
                 act = Some(FilterAct::Enable(None, true));
             }
-            if ui.add_enabled(list.iter().any(|f| f.enabled), egui::Button::new(tr!("Disable All"))).clicked() {
+            if ui.add_enabled(list.iter().any(|f| f.enabled), Button::new(tr!("Disable All"))).clicked() {
                 act = Some(FilterAct::Enable(None, false));
             }
-            if ui.add_enabled(n > 0, egui::Button::new(tr!("Remove All"))).clicked() {
+            if ui.add_enabled(n > 0, Button::new(tr!("Remove All"))).clicked() {
                 act = Some(FilterAct::Remove(None));
             }
         });
@@ -2119,15 +2047,15 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
         let mut done: Option<bool> = None;
         let rename = renaming.is_some();
         row_prose(ui, if rename { tr!("Rename") } else { tr!("Preset") }, |ui| {
-            let r = ui.add(egui::TextEdit::singleline(buf).desired_width(120.0).hint_text(tr!("Name"))).named(tr!("Filter preset name"));
+            let r = ui.add(Field::line(buf).desired_width(120.0).hint_text(tr!("Name"))).named(tr!("Filter preset name"));
             if !r.has_focus() && !r.lost_focus() && buf.is_empty() {
                 r.request_focus();
             }
             let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
             let ok = !buf.trim().is_empty();
-            if ui.add_enabled(ok, egui::Button::new(if rename { tr!("Rename") } else { tr!("Save") })).clicked() || (enter && r.lost_focus() && ok) {
+            if ui.add_enabled(ok, Button::new(if rename { tr!("Rename") } else { tr!("Save") })).clicked() || (enter && r.lost_focus() && ok) {
                 done = Some(true);
-            } else if ui.button(tr!("Cancel")).clicked() || esc {
+            } else if ui.press(tr!("Cancel")).clicked() || esc {
                 done = Some(false);
             }
         });
@@ -2173,11 +2101,12 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
                     act = Some(FilterAct::Enable(Some(i), !on));
                 }
                 let name = if on { text(Type::Label, fname) } else { text(Type::Label, tr!("{filter} (off)", filter = fname)).color(T.text_faint) };
-                ui.label(name);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if crate::timeline::icon_button(ui, &tr!("Remove {filter}", filter = fname), None, Icon::Trash).clicked() {
                         act = Some(FilterAct::Remove(Some(i)));
                     }
+                    // In the room between the eye and the bin, which a long one does not go past.
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| ui.add(egui::Label::new(name).truncate()));
                 });
                 grip
             });
@@ -2194,20 +2123,20 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
                 }
             }
             header.response.context_menu(|ui| {
-                if ui.add_enabled(i > 0, egui::Button::new(tr!("Move Up"))).clicked() {
+                if ui.add_enabled(i > 0, Button::new(tr!("Move Up"))).clicked() {
                     act = Some(FilterAct::Move(i, i - 1));
                 }
-                if ui.add_enabled(i + 1 < n, egui::Button::new(tr!("Move Down"))).clicked() {
+                if ui.add_enabled(i + 1 < n, Button::new(tr!("Move Down"))).clicked() {
                     act = Some(FilterAct::Move(i, i + 1));
                 }
                 ui.separator();
-                if ui.button(if on { tr!("Turn Off") } else { tr!("Turn On") }).clicked() {
+                if ui.press(if on { tr!("Turn Off") } else { tr!("Turn On") }).clicked() {
                     act = Some(FilterAct::Enable(Some(i), !on));
                 }
-                if ui.button(tr!("Copy Filter")).clicked() {
+                if ui.press(tr!("Copy Filter")).clicked() {
                     act = Some(FilterAct::Copy(Some(i)));
                 }
-                if ui.button(tr!("Remove Filter")).clicked() {
+                if ui.press(tr!("Remove Filter")).clicked() {
                     act = Some(FilterAct::Remove(Some(i)));
                 }
             });
@@ -2215,10 +2144,10 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
             let blur_rows = |ui: &mut egui::Ui, bx: &mut f32, by: &mut f32, quality: &mut u8, changed: &mut Option<&'static str>| {
                 row(ui, tr!("Blur"), |ui| {
                     let a = ui
-                        .add(egui::DragValue::new(bx).prefix("X ").suffix(" px").speed(0.25).range(0.0..=255.0).max_decimals(1))
+                        .add(Number::new(bx).prefix("X ").suffix(" px").speed(0.25).range(0.0..=255.0).max_decimals(1))
                         .named(&tr!("{filter} blur X", filter = fname));
                     let b = ui
-                        .add(egui::DragValue::new(by).prefix("Y ").suffix(" px").speed(0.25).range(0.0..=255.0).max_decimals(1))
+                        .add(Number::new(by).prefix("Y ").suffix(" px").speed(0.25).range(0.0..=255.0).max_decimals(1))
                         .named(&tr!("{filter} blur Y", filter = fname));
                     if a.changed() || b.changed() {
                         *changed = Some(tr_noop!("Filter blur"));
@@ -2227,7 +2156,7 @@ fn filter_rows(app: &mut App, ui: &mut egui::Ui, current: &[anima_engine::doc::F
                 row_prose(ui, tr!("Quality"), |ui| {
                     for (q, name) in quality_names.iter().enumerate() {
                         if ui
-                            .selectable_label(usize::from(*quality) == q + 1, *name)
+                            .choice(usize::from(*quality) == q + 1, *name)
                             .named(&tr!("{filter} quality {quality}", filter = fname, quality = name))
                             .clicked()
                         {
@@ -2372,7 +2301,7 @@ fn shadow_rows(ui: &mut egui::Ui, fname: &str, strength: &mut f32, color: &mut R
     row(ui, tr!("Strength"), |ui| {
         let mut pct = *strength * 100.0;
         if ui
-            .add(egui::DragValue::new(&mut pct).suffix(" %").speed(1.0).range(0.0..=1000.0).max_decimals(0))
+            .add(Number::new(&mut pct).suffix(" %").speed(1.0).range(0.0..=1000.0).max_decimals(0))
             .named(&tr!("{filter} strength", filter = fname))
             .changed()
         {
@@ -2392,7 +2321,7 @@ fn strength_row(ui: &mut egui::Ui, fname: &str, strength: &mut f32, changed: &mu
     row(ui, tr!("Strength"), |ui| {
         let mut pct = *strength * 100.0;
         if ui
-            .add(egui::DragValue::new(&mut pct).suffix(" %").speed(1.0).range(0.0..=1000.0).max_decimals(0))
+            .add(Number::new(&mut pct).suffix(" %").speed(1.0).range(0.0..=1000.0).max_decimals(0))
             .named(&tr!("{filter} strength", filter = fname))
             .changed()
         {
@@ -2406,18 +2335,11 @@ fn strength_row(ui: &mut egui::Ui, fname: &str, strength: &mut f32, changed: &mu
 fn offset_row(ui: &mut egui::Ui, fname: &str, angle: &mut f32, distance: &mut f32, undo: &'static str, changed: &mut Option<&'static str>) {
     row(ui, tr!("Offset"), |ui| {
         let a = ui
-            .add(egui::DragValue::new(angle).prefix(format!("{} ", tr!("Angle"))).suffix("°").speed(1.0).range(0.0..=360.0).max_decimals(0))
+            .add(Number::new(angle).prefix(format!("{} ", tr!("Angle"))).suffix("°").speed(1.0).range(0.0..=360.0).max_decimals(0))
             .named(&tr!("{filter} angle", filter = fname))
             .on_hover_text(tr!("The direction the shadow falls (the light comes from the opposite side)"));
         let b = ui
-            .add(
-                egui::DragValue::new(distance)
-                    .prefix(format!("{} ", tr!("Distance")))
-                    .suffix(" px")
-                    .speed(0.25)
-                    .range(-1000.0..=1000.0)
-                    .max_decimals(1),
-            )
+            .add(Number::new(distance).prefix(format!("{} ", tr!("Distance"))).suffix(" px").speed(0.25).range(-1000.0..=1000.0).max_decimals(1))
             .named(&tr!("{filter} distance", filter = fname));
         if a.changed() || b.changed() {
             *changed = Some(undo);
@@ -2435,7 +2357,7 @@ fn side_rows(ui: &mut egui::Ui, fname: &str, side: &mut anima_engine::doc::Filte
             (FilterSide::Full, tr!("Inside and outside the edge")),
         ] {
             let label = crate::i18n::t(v.label());
-            if ui.selectable_label(*side == v, label).named(&tr!("{filter} type {kind}", filter = fname, kind = label)).on_hover_text(tip).clicked()
+            if ui.choice(*side == v, label).named(&tr!("{filter} type {kind}", filter = fname, kind = label)).on_hover_text(tip).clicked()
                 && *side != v
             {
                 *side = v;
@@ -2617,7 +2539,7 @@ fn ramp_editor(
             }
             let mut pct = st.offset * 100.0;
             let r = ui
-                .add_enabled(!pinned, egui::DragValue::new(&mut pct).suffix(" %").speed(0.5).range(0.0..=100.0).max_decimals(0))
+                .add_enabled(!pinned, Number::new(&mut pct).suffix(" %").speed(0.5).range(0.0..=100.0).max_decimals(0))
                 .named(&tr!("{filter} stop position", filter = fname));
             if r.changed() {
                 let (lo, hi) = room.get(sel).copied().unwrap_or((st.offset, st.offset));
@@ -2625,7 +2547,7 @@ fn ramp_editor(
                 *changed = Some(tr_noop!("Move colour stop"));
             }
             if ui
-                .add_enabled(!pinned && count > 2, egui::Button::new(tr!("Remove")).small())
+                .add_enabled(!pinned && count > 2, Button::new(tr!("Remove")).small())
                 .named(&tr!("Remove {filter} colour stop", filter = fname))
                 .on_hover_text(tr!("Remove this colour stop"))
                 .clicked()
@@ -2690,11 +2612,11 @@ pub fn text_more_rows(ui: &mut egui::Ui, x: &mut TextExtra) -> Option<(&'static 
             BaselineShift::Subscript => tr!("Subscript"),
         };
         let shown = x.shift.map_or_else(|| tr!("mixed").to_string(), |s| label(s).to_string());
-        egui::ComboBox::from_id_salt("text_shift")
+        Combo::new("text_shift")
             .selected_text(shown)
             .show_ui(ui, |ui| {
                 for s in BaselineShift::ALL {
-                    if ui.selectable_label(x.shift == Some(s), label(s)).clicked() {
+                    if ui.choice(x.shift == Some(s), label(s)).clicked() {
                         x.shift = Some(s);
                         out = Some((tr_noop!("Superscript and subscript"), json!({"shift": s.key()})));
                     }
@@ -2704,7 +2626,7 @@ pub fn text_more_rows(ui: &mut egui::Ui, x: &mut TextExtra) -> Option<(&'static 
             .set_name(tr!("Character position"));
         // The letter on the button is the usual underline mark.
         let on = x.underline == Some(true);
-        if ui.selectable_label(on, text(Type::Body, "U").underline()).named(tr!("Underline")).on_hover_text(tr!("Underline")).clicked() {
+        if ui.choice(on, text(Type::Body, "U").underline()).named(tr!("Underline")).on_hover_text(tr!("Underline")).clicked() {
             x.underline = Some(!on);
             out = Some((tr_noop!("Underline"), json!({"underline": !on})));
         }
@@ -2713,7 +2635,7 @@ pub fn text_more_rows(ui: &mut egui::Ui, x: &mut TextExtra) -> Option<(&'static 
     row_prose(ui, tr!("Link"), |ui| {
         let mut url = x.url.clone().unwrap_or_default();
         let r = ui
-            .add(egui::TextEdit::singleline(&mut url).desired_width(170.0).font(crate::theme::font(Type::Path)).hint_text(if x.url.is_none() {
+            .add(Field::line(&mut url).desired_width(170.0).font(crate::theme::font(Type::Path)).hint_text(if x.url.is_none() {
                 tr!("mixed")
             } else {
                 tr!("https://…")
@@ -2727,7 +2649,7 @@ pub fn text_more_rows(ui: &mut egui::Ui, x: &mut TextExtra) -> Option<(&'static 
     });
     row(ui, tr!("Indent"), |ui| {
         if ui
-            .add(egui::DragValue::new(&mut x.indent).suffix(" px").speed(0.5).range(-1000.0..=1000.0).max_decimals(1))
+            .add(Number::new(&mut x.indent).suffix(" px").speed(0.5).range(-1000.0..=1000.0).max_decimals(1))
             .named(tr!("First-line indent"))
             .on_hover_text(tr!("First-line indent"))
             .changed()
@@ -2738,28 +2660,14 @@ pub fn text_more_rows(ui: &mut egui::Ui, x: &mut TextExtra) -> Option<(&'static 
     });
     row(ui, tr!("Margins"), |ui| {
         if ui
-            .add(
-                egui::DragValue::new(&mut x.left_margin)
-                    .prefix(format!("{} ", tr!("Left")))
-                    .suffix(" px")
-                    .speed(0.5)
-                    .range(0.0..=1000.0)
-                    .max_decimals(1),
-            )
+            .add(Number::new(&mut x.left_margin).prefix(format!("{} ", tr!("Left"))).suffix(" px").speed(0.5).range(0.0..=1000.0).max_decimals(1))
             .named(tr!("Left margin"))
             .changed()
         {
             out = Some((tr_noop!("Margins"), json!({"left_margin": x.left_margin})));
         }
         if ui
-            .add(
-                egui::DragValue::new(&mut x.right_margin)
-                    .prefix(format!("{} ", tr!("Right")))
-                    .suffix(" px")
-                    .speed(0.5)
-                    .range(0.0..=1000.0)
-                    .max_decimals(1),
-            )
+            .add(Number::new(&mut x.right_margin).prefix(format!("{} ", tr!("Right"))).suffix(" px").speed(0.5).range(0.0..=1000.0).max_decimals(1))
             .named(tr!("Right margin"))
             .changed()
         {
@@ -2784,7 +2692,7 @@ pub fn text_style_rows(
     let mut out: Option<(&'static str, Value)> = None;
     row_prose(ui, tr!("Font"), |ui| {
         let shown = if st.font.is_empty() { anima_engine::text::Fonts::get().resolve("").unwrap_or_default() } else { st.font.clone() };
-        egui::ComboBox::from_id_salt("text_font")
+        Combo::new("text_font")
             .selected_text(shown.clone())
             .width(ui.available_width().min(220.0))
             .height(320.0)
@@ -2793,7 +2701,7 @@ pub fn text_style_rows(
                     ui.label(text(Type::Caption, tr!("No fonts found on this computer")));
                 }
                 for f in &families {
-                    if ui.selectable_label(*f == shown, f).clicked() {
+                    if ui.choice(*f == shown, f).clicked() {
                         st.font = f.clone();
                         out = Some((tr_noop!("Font"), json!({"font": f})));
                     }
@@ -2804,8 +2712,7 @@ pub fn text_style_rows(
         mixed_chars(ui, mx.font);
     });
     row(ui, tr!("Size"), |ui| {
-        if ui.add(egui::DragValue::new(&mut st.size).suffix(" px").speed(0.25).range(1.0..=2000.0).max_decimals(1)).named(tr!("Font size")).changed()
-        {
+        if ui.add(Number::new(&mut st.size).suffix(" px").speed(0.25).range(1.0..=2000.0).max_decimals(1)).named(tr!("Font size")).changed() {
             out = Some((tr_noop!("Font size"), json!({"size": st.size})));
         }
         let mut c = rgb(st.color);
@@ -2817,11 +2724,11 @@ pub fn text_style_rows(
     });
     row_prose(ui, tr!("Style"), |ui| {
         // The letters on the two buttons are the usual bold and italic marks.
-        if ui.selectable_label(st.bold, text(Type::Body, "B").strong()).named(tr!("Bold")).on_hover_text(tr!("Bold")).clicked() {
+        if ui.choice(st.bold, text(Type::Body, "B").strong()).named(tr!("Bold")).on_hover_text(tr!("Bold")).clicked() {
             st.bold = !st.bold;
             out = Some((tr_noop!("Bold"), json!({"bold": st.bold})));
         }
-        if ui.selectable_label(st.italic, text(Type::Body, "I").italics()).named(tr!("Italic")).on_hover_text(tr!("Italic")).clicked() {
+        if ui.choice(st.italic, text(Type::Body, "I").italics()).named(tr!("Italic")).on_hover_text(tr!("Italic")).clicked() {
             st.italic = !st.italic;
             out = Some((tr_noop!("Italic"), json!({"italic": st.italic})));
         }
@@ -2832,7 +2739,7 @@ pub fn text_style_rows(
             (TextAlign::Center, tr!("Centre"), tr!("Align centre"), "center"),
             (TextAlign::Right, tr!("Right"), tr!("Align right"), "right"),
         ] {
-            if ui.selectable_label(st.align == a, label).named(name).on_hover_text(name).clicked() {
+            if ui.choice(st.align == a, label).named(name).on_hover_text(name).clicked() {
                 st.align = a;
                 out = Some((tr_noop!("Text alignment"), json!({"align": key})));
             }
@@ -2842,7 +2749,7 @@ pub fn text_style_rows(
     row(ui, tr!("Spacing"), |ui| {
         if ui
             .add(
-                egui::DragValue::new(&mut st.letter_spacing)
+                Number::new(&mut st.letter_spacing)
                     .prefix(format!("{} ", tr!("Letters")))
                     .suffix(" px")
                     .speed(0.1)
@@ -2856,7 +2763,7 @@ pub fn text_style_rows(
         }
         if ui
             .add(
-                egui::DragValue::new(&mut st.line_spacing)
+                Number::new(&mut st.line_spacing)
                     .prefix(format!("{} ", tr!("Lines")))
                     .suffix(" px")
                     .speed(0.1)
@@ -2881,7 +2788,7 @@ pub fn text_style_rows(
                 out = Some((tr_noop!("Text width"), json!({"width": *width})));
             }
             if let Some(w) = width.as_mut()
-                && ui.add(egui::DragValue::new(w).suffix(" px").speed(1.0).range(1.0..=100_000.0).max_decimals(0)).named(tr!("Text width")).changed()
+                && ui.add(Number::new(w).suffix(" px").speed(1.0).range(1.0..=100_000.0).max_decimals(0)).named(tr!("Text width")).changed()
             {
                 out = Some((tr_noop!("Text width"), json!({"width": *w})));
             }
@@ -2897,8 +2804,8 @@ fn camera_props(app: &mut App, ui: &mut egui::Ui) {
     let Some(cam) = crate::camera_tool::camera(app) else { return };
     let (mut x, mut y) = (cam.center.x, cam.center.y);
     row(ui, tr!("Position"), |ui| {
-        let a = ui.add(egui::DragValue::new(&mut x).prefix("x ").suffix(" px").speed(1.0).max_decimals(1)).named(tr!("Camera X"));
-        let b = ui.add(egui::DragValue::new(&mut y).prefix("y ").suffix(" px").speed(1.0).max_decimals(1)).named(tr!("Camera Y"));
+        let a = ui.add(Number::new(&mut x).prefix("x ").suffix(" px").speed(1.0).max_decimals(1)).named(tr!("Camera X"));
+        let b = ui.add(Number::new(&mut y).prefix("y ").suffix(" px").speed(1.0).max_decimals(1)).named(tr!("Camera Y"));
         if a.changed() || b.changed() {
             live(app, tr_noop!("Move Camera"), "camera.set", json!({"x": x, "y": y}));
         }
@@ -2921,7 +2828,7 @@ fn camera_props(app: &mut App, ui: &mut egui::Ui) {
     });
     let mut rot = cam.rotation.to_degrees();
     row(ui, tr!("Rotation"), |ui| {
-        if ui.add(egui::DragValue::new(&mut rot).suffix("°").speed(0.5).max_decimals(1)).named(tr!("Camera rotation")).changed() {
+        if ui.add(Number::new(&mut rot).suffix("°").speed(0.5).max_decimals(1)).named(tr!("Camera rotation")).changed() {
             live(app, tr_noop!("Rotate Camera"), "camera.set", json!({"rotation": rot}));
         }
     });
@@ -2936,7 +2843,7 @@ fn camera_props(app: &mut App, ui: &mut egui::Ui) {
             app.toggle_camera_preview();
         }
         if ui
-            .button(tr!("Reset"))
+            .press(tr!("Reset"))
             .named(tr!("Reset camera"))
             .on_hover_text(tr!("Back to the stage as it is: centred, 100 %, no turn, no colour effect"))
             .clicked()
@@ -2978,7 +2885,7 @@ fn warp_props(app: &mut App, ui: &mut egui::Ui, target: Option<anima_engine::doc
     let (cols, rows) = warp.grid().map_or((0, 0), |g| (g.nx, g.ny));
     row(ui, tr!("Mesh"), |ui| {
         let r = ui
-            .add(egui::DragValue::new(&mut res).range(anima_engine::doc::warp::MIN_RESOLUTION..=anima_engine::doc::warp::MAX_RESOLUTION).speed(0.1))
+            .add(Number::new(&mut res).range(anima_engine::doc::warp::MIN_RESOLUTION..=anima_engine::doc::warp::MAX_RESOLUTION).speed(0.1))
             .named(tr!("Mesh resolution"))
             .on_hover_text(tr!("Cells along the artwork's longer side: more bends more smoothly, fewer is faster"));
         if r.changed() {
@@ -2993,7 +2900,7 @@ fn warp_props(app: &mut App, ui: &mut egui::Ui, target: Option<anima_engine::doc
     ui.horizontal_wrapped(|ui| {
         if let Some((el, pin)) = app.warp_pin.filter(|(el, _)| *el == id)
             && ui
-                .button(tr!("Remove Pin"))
+                .press(tr!("Remove Pin"))
                 .named(tr!("Remove warp pin"))
                 .on_hover_text(tr!("Removes the picked pin from every keyframe (Delete)"))
                 .clicked()
@@ -3002,7 +2909,7 @@ fn warp_props(app: &mut App, ui: &mut egui::Ui, target: Option<anima_engine::doc
             app.warp_pin = None;
         }
         if ui
-            .button(tr!("Remove Warp"))
+            .press(tr!("Remove Warp"))
             .named(tr!("Remove warp"))
             .on_hover_text(tr!("Takes the mesh and its pins off the artwork on every keyframe: it shows as drawn again"))
             .clicked()
@@ -3026,7 +2933,7 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
     let mut angle = bone.allow(pose.angle(id)).to_degrees();
     row(ui, tr!("Angle"), |ui| {
         if ui
-            .add(egui::DragValue::new(&mut angle).suffix("°").speed(0.5).max_decimals(1))
+            .add(Number::new(&mut angle).suffix("°").speed(0.5).max_decimals(1))
             .named(tr!("Bone angle"))
             .on_hover_text(tr!("The joint's turn from where the bone was drawn, measured from the bone it hangs from"))
             .changed()
@@ -3054,10 +2961,10 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
         let (mut min, mut max) = (l.min.to_degrees(), l.max.to_degrees());
         row(ui, tr!("Limits"), |ui| {
             let a = ui
-                .add(egui::DragValue::new(&mut min).prefix("min ").suffix("°").speed(0.5).range(-360.0..=max).max_decimals(0))
+                .add(Number::new(&mut min).prefix("min ").suffix("°").speed(0.5).range(-360.0..=max).max_decimals(0))
                 .named(tr!("Joint minimum angle"));
             let b = ui
-                .add(egui::DragValue::new(&mut max).prefix("max ").suffix("°").speed(0.5).range(min..=360.0).max_decimals(0))
+                .add(Number::new(&mut max).prefix("max ").suffix("°").speed(0.5).range(min..=360.0).max_decimals(0))
                 .named(tr!("Joint maximum angle"));
             if a.changed() || b.changed() {
                 live(app, tr_noop!("Joint Limits"), "bone.set_limits", json!({"bone": id.0, "min": min, "max": max}));
@@ -3102,7 +3009,7 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
         if let Some(l) = limits {
             let mut v = now;
             row(ui, if axis == "x" { tr!("Slide X") } else { tr!("Slide Y") }, |ui| {
-                let r = ui.add(egui::DragValue::new(&mut v).suffix(" px").speed(0.5).range(l.min..=l.max).max_decimals(1)).named(if axis == "x" {
+                let r = ui.add(Number::new(&mut v).suffix(" px").speed(0.5).range(l.min..=l.max).max_decimals(1)).named(if axis == "x" {
                     tr!("Joint slide X")
                 } else {
                     tr!("Joint slide Y")
@@ -3116,7 +3023,7 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
                     let (mut min, mut max) = (l.min, l.max);
                     let a = ui
                         .add(
-                            egui::DragValue::new(&mut min)
+                            Number::new(&mut min)
                                 .prefix("min ")
                                 .suffix(" px")
                                 .speed(0.5)
@@ -3126,7 +3033,7 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
                         .named(if axis == "x" { tr!("Joint X translation minimum") } else { tr!("Joint Y translation minimum") });
                     let b = ui
                         .add(
-                            egui::DragValue::new(&mut max)
+                            Number::new(&mut max)
                                 .prefix("max ")
                                 .suffix(" px")
                                 .speed(0.5)
@@ -3145,13 +3052,13 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
     let sp = bone.spring.unwrap_or(anima_engine::doc::armature::Spring { strength: 0.0, damping: 0.0 });
     let (mut strength, mut damping) = (sp.strength * 100.0, sp.damping * 100.0);
     row(ui, tr!("Spring"), |ui| {
-        let r = ui.add(egui::DragValue::new(&mut strength).speed(0.5).range(0.0..=100.0).max_decimals(0)).named(tr!("Spring strength"));
+        let r = ui.add(Number::new(&mut strength).speed(0.5).range(0.0..=100.0).max_decimals(0)).named(tr!("Spring strength"));
         if r.on_hover_text(tr!("How stiff the bone's spring is, 0 to 100: 0 is no spring; a stiffer spring swings faster and lags less")).changed() {
             live(app, tr_noop!("Bone Spring"), "bone.set_spring", json!({"bone": id.0, "strength": strength}));
         }
     });
     row(ui, tr!("Damping"), |ui| {
-        let r = ui.add(egui::DragValue::new(&mut damping).speed(0.5).range(0.0..=100.0).max_decimals(0)).named(tr!("Spring damping"));
+        let r = ui.add(Number::new(&mut damping).speed(0.5).range(0.0..=100.0).max_decimals(0)).named(tr!("Spring damping"));
         if r.on_hover_text(tr!("How quickly the spring's swing dies down, 0 to 100: 0 swings on, 100 absorbs it all")).changed() {
             live(app, tr_noop!("Bone Spring"), "bone.set_spring", json!({"bone": id.0, "damping": damping}));
         }
@@ -3177,11 +3084,11 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
     }
     ui.horizontal_wrapped(|ui| {
         if skin.is_some() {
-            if ui.button(tr!("Bind Tool")).named(tr!("Bind tool")).on_hover_text(tr!("Choose which points of the shape follow this bone")).clicked() {
+            if ui.press(tr!("Bind Tool")).named(tr!("Bind tool")).on_hover_text(tr!("Choose which points of the shape follow this bone")).clicked() {
                 app.tool = crate::app::Tool::Bind;
             }
             if ui
-                .button(tr!("Rebind All"))
+                .press(tr!("Rebind All"))
                 .named(tr!("Rebind all points"))
                 .on_hover_text(tr!("Binds every point of the shape to its nearest bones again, dropping changes made with the Bind tool"))
                 .clicked()
@@ -3194,7 +3101,7 @@ fn bone_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId) {
         } else {
             tr!("Removes the bone and the bones below it; what they moved stays where it is, on a layer of its own")
         };
-        if ui.button(tr!("Remove Bone")).named(tr!("Remove bone")).on_hover_text(hint).clicked() {
+        if ui.press(tr!("Remove Bone")).named(tr!("Remove bone")).on_hover_text(hint).clicked() {
             app.request("bone.remove", json!({"bone": id.0}));
         }
     });
@@ -3229,19 +3136,19 @@ fn bind_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId, l
             row(ui, tr!("Brush"), |ui| {
                 for b in [Brush::Add, Brush::Subtract, Brush::Smooth] {
                     let (label, hint) = brush_label(b);
-                    ui.selectable_value(&mut o.brush, b, crate::i18n::t(label)).on_hover_text(crate::i18n::t(hint));
+                    ui.choose(&mut o.brush, b, crate::i18n::t(label)).on_hover_text(crate::i18n::t(hint));
                 }
             });
             row(ui, tr!("Size"), |ui| {
                 let r = ui
-                    .add(egui::DragValue::new(&mut o.radius).suffix(" px").speed(0.25).range(RADIUS_MIN..=RADIUS_MAX).max_decimals(1))
+                    .add(Number::new(&mut o.radius).suffix(" px").speed(0.25).range(RADIUS_MIN..=RADIUS_MAX).max_decimals(1))
                     .named(tr!("Weight brush size"));
                 if !keys.is_empty() {
                     r.on_hover_text(tr!("The brush's radius on the stage ({keys})", keys = keys));
                 }
             });
             row(ui, tr!("Strength"), |ui| {
-                ui.add(egui::DragValue::new(&mut o.strength).speed(0.5).range(1.0..=100.0).max_decimals(0))
+                ui.add(Number::new(&mut o.strength).speed(0.5).range(1.0..=100.0).max_decimals(0))
                     .named(tr!("Weight brush strength"))
                     .on_hover_text(tr!("How much one dab changes the weights at the brush's centre, 1 to 100; it fades to nothing at the rim"));
             });
@@ -3254,7 +3161,7 @@ fn bind_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId, l
     let mut shown = point + 1;
     row(ui, tr!("Point"), |ui| {
         let r = ui
-            .add(egui::DragValue::new(&mut shown).speed(0.1).range(1..=total))
+            .add(Number::new(&mut shown).speed(0.1).range(1..=total))
             .named(tr!("Focused point"))
             .on_hover_text(tr!("The point whose weights show below (ringed on the stage). Click one with the Bind tool, or type its number"));
         if r.changed() {
@@ -3265,8 +3172,7 @@ fn bind_props(app: &mut App, ui: &mut egui::Ui, id: anima_engine::doc::BoneId, l
     let binding = arm.and_then(|a| a.skin_of(id)).and_then(|k| k.points.get(point)).cloned().unwrap_or_default();
     let mut w = binding.weight(id) * 100.0;
     row(ui, tr!("Weight"), |ui| {
-        let r =
-            ui.add(egui::DragValue::new(&mut w).suffix(" %").speed(0.5).range(0.0..=100.0).max_decimals(1)).named(tr!("Bone weight at the point"));
+        let r = ui.add(Number::new(&mut w).suffix(" %").speed(0.5).range(0.0..=100.0).max_decimals(1)).named(tr!("Bone weight at the point"));
         if r.on_hover_text(tr!("How much this bone moves the point, 0 to 100 %; the point's other bones share the rest")).changed() {
             app.bind.point = Some(point);
             live(app, tr_noop!("Set Point Weight"), "bone.set_weight", json!({"bone": id.0, "points": [point], "weight": w}));
@@ -3291,15 +3197,14 @@ fn document_props(app: &mut App, ui: &mut egui::Ui) {
         let st = app.s.doc.stage;
         let (mut w, mut h, mut fps) = (st.width, st.height, st.fps);
         row(ui, tr!("Size"), |ui| {
-            let a = ui.add(egui::DragValue::new(&mut w).suffix(" px").range(1..=8192)).named(tr!("Stage width"));
-            let b = ui.add(egui::DragValue::new(&mut h).suffix(" px").range(1..=8192)).named(tr!("Stage height"));
+            let a = ui.add(Number::new(&mut w).suffix(" px").range(1..=8192)).named(tr!("Stage width"));
+            let b = ui.add(Number::new(&mut h).suffix(" px").range(1..=8192)).named(tr!("Stage height"));
             if a.changed() || b.changed() {
                 live(app, tr_noop!("Stage size"), "doc.set_stage", json!({"width": w, "height": h}));
             }
         });
         row(ui, tr!("Frame rate"), |ui| {
-            if ui.add(egui::DragValue::new(&mut fps).suffix(" fps").speed(0.1).range(1.0..=120.0).max_decimals(2)).named(tr!("Frame rate")).changed()
-            {
+            if ui.add(Number::new(&mut fps).suffix(" fps").speed(0.1).range(1.0..=120.0).max_decimals(2)).named(tr!("Frame rate")).changed() {
                 live(app, tr_noop!("Frame rate"), "doc.set_stage", json!({"fps": fps}));
             }
         });
@@ -3357,8 +3262,7 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                 }
                 let mut label = k.label.clone();
                 row_prose(ui, tr!("Label"), |ui| {
-                    if ui.add(egui::TextEdit::singleline(&mut label).desired_width(crate::theme::fit(ui, 150.0))).named(tr!("Frame label")).changed()
-                    {
+                    if ui.add(Field::line(&mut label).desired_width(crate::theme::fit(ui, 150.0))).named(tr!("Frame label")).changed() {
                         live(app, tr_noop!("Frame label"), "timeline.set_label", json!({"label": label}));
                     }
                 });
@@ -3373,7 +3277,7 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                     let short = if short.len() < what.len() { format!("{short}…") } else { short };
                     ui.label(text(Type::Body, short).color(if k.script.is_none() { T.text_faint } else { T.text })).on_hover_text(what);
                     if ui
-                        .small_button(tr!("Edit…"))
+                        .small_press(tr!("Edit…"))
                         .on_hover_text(tr!("What runs when the playhead enters this keyframe ({key})", key = key))
                         .clicked()
                     {
@@ -3410,7 +3314,7 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                         ui.label(text(Type::Body, what)).on_hover_text(how);
                         if segments.is_some()
                             && ui
-                                .small_button(tr!("Straighten"))
+                                .small_press(tr!("Straighten"))
                                 .on_hover_text(tr!("Back to the straight path the X and Y curves trace"))
                                 .named(tr!("Straighten motion path"))
                                 .clicked()
@@ -3431,11 +3335,11 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                         row(ui, tr!("Path start"), |ui| {
                             let hint = tr!("Where the motion starts. Changing it moves the whole path, and the object with it; the timing stays.");
                             let rx = ui
-                                .add(egui::DragValue::new(&mut x).prefix("X ").speed(1.0).max_decimals(1))
+                                .add(Number::new(&mut x).prefix("X ").speed(1.0).max_decimals(1))
                                 .named(tr!("Motion path start X"))
                                 .on_hover_text(hint);
                             let ry = ui
-                                .add(egui::DragValue::new(&mut y).prefix("Y ").speed(1.0).max_decimals(1))
+                                .add(Number::new(&mut y).prefix("Y ").speed(1.0).max_decimals(1))
                                 .named(tr!("Motion path start Y"))
                                 .on_hover_text(hint);
                             if rx.changed() || ry.changed() {
@@ -3462,7 +3366,7 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                                         frame = frame + 1
                                     );
                                     if ui
-                                        .small_button(tr!("Unpin"))
+                                        .small_press(tr!("Unpin"))
                                         .on_hover_text(tip)
                                         .named(tr!("Unpin the motion path point at this frame"))
                                         .clicked()
@@ -3476,7 +3380,7 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                                         "Add a point where the object is on frame {frame}, pinned to it: nothing moves now, and the object passes the point then however the path is edited",
                                         frame = frame + 1
                                     );
-                                    if ui.small_button(tr!("Pin Here")).on_hover_text(tip).named(tr!("Pin the motion path at this frame")).clicked() {
+                                    if ui.small_press(tr!("Pin Here")).on_hover_text(tip).named(tr!("Pin the motion path at this frame")).clicked() {
                                         app.run("motion.pin_point", json!({"frame": frame}));
                                     }
                                 }
@@ -3493,10 +3397,10 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                         app.run("motion.orient", json!({"orient": orient}));
                     }
                     ui.horizontal(|ui| {
-                        if ui.button(tr!("Motion Editor")).on_hover_text(tr!("Edit the property curves and eases")).clicked() {
+                        if ui.press(tr!("Motion Editor")).on_hover_text(tr!("Edit the property curves and eases")).clicked() {
                             app.show_panel(crate::dock::Panel::MotionEditor);
                         }
-                        if ui.button(tr!("Remove Tween")).on_hover_text(tr!("The object stays as it is on the span's first frame")).clicked() {
+                        if ui.press(tr!("Remove Tween")).on_hover_text(tr!("The object stays as it is on the span's first frame")).clicked() {
                             app.run("timeline.remove_tween", json!({}));
                         }
                     });
@@ -3521,11 +3425,8 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                         if let anima_engine::doc::Easing::Classic(s) = t.easing {
                             let mut v = s;
                             row(ui, tr!("Strength"), |ui| {
-                                if ui
-                                    .add(nodalia_theme::slider::Slider::new(&mut v, -100.0..=100.0).step_by(1.0))
-                                    .named(tr!("Classic ease strength"))
-                                    .changed()
-                                {
+                                let look = a11y::SliderLook { step: Some(1.0), max_decimals: Some(0), ..Default::default() };
+                                if a11y::slider(ui, &mut v, -100.0..=100.0, tr!("Classic ease strength"), look).changed() {
                                     live(app, tr_noop!("Ease"), "timeline.set_easing", json!({"easing": {"classic": v}}));
                                 }
                             });
@@ -3541,16 +3442,14 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                         }
                         let shape = t.kind == anima_engine::doc::TweenKind::Shape;
                         row_prose(ui, tr!("Kind"), |ui| {
-                            egui::ComboBox::from_id_salt("prop_kind")
+                            Combo::new("prop_kind")
                                 .width(crate::theme::fit(ui, 150.0))
                                 .selected_text(if shape { tr!("Shape") } else { tr!("Classic") })
                                 .show_ui(ui, |ui| {
-                                    if ui.selectable_label(!shape, tr!("Classic")).clicked() && shape {
+                                    if ui.choice(!shape, tr!("Classic")).clicked() && shape {
                                         app.run("timeline.create_tween", json!({}));
                                     }
-                                    if ui.selectable_label(shape, tr!("Shape")).on_hover_text(tr!("Morphs one shape into another")).clicked()
-                                        && !shape
-                                    {
+                                    if ui.choice(shape, tr!("Shape")).on_hover_text(tr!("Morphs one shape into another")).clicked() && !shape {
                                         app.run("timeline.create_shape_tween", json!({}));
                                     }
                                 })
@@ -3573,14 +3472,14 @@ fn frame_props(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Laye
                     }
                     None => {
                         ui.horizontal_wrapped(|ui| {
-                            if ui.button(tr!("Create Motion Tween")).on_hover_text(tr!("Animate this span's object property by property")).clicked() {
+                            if ui.press(tr!("Create Motion Tween")).on_hover_text(tr!("Animate this span's object property by property")).clicked() {
                                 app.run("timeline.create_motion_tween", json!({}));
                             }
-                            if ui.button(tr!("Create Classic Tween")).clicked() {
+                            if ui.press(tr!("Create Classic Tween")).clicked() {
                                 app.run("timeline.create_tween", json!({}));
                             }
                             if ui
-                                .button(tr!("Create Shape Tween"))
+                                .press(tr!("Create Shape Tween"))
                                 .on_hover_text(tr!("Morph this keyframe's shapes into the next keyframe's"))
                                 .clicked()
                             {
@@ -3602,9 +3501,8 @@ fn volume_row(app: &mut App, ui: &mut egui::Ui, layer: &anima_engine::doc::Layer
     let (mut pct, mut muted) = (f64::from(layer.volume) * 100.0, layer.muted);
     let id = layer.id.0;
     row_prose(ui, tr!("Volume"), |ui| {
-        let r = with_type(ui, Type::Data, |ui| {
-            ui.add_enabled(!muted, egui::DragValue::new(&mut pct).range(0.0..=100.0).speed(0.5).max_decimals(0).suffix(" %"))
-        });
+        let r =
+            with_type(ui, Type::Data, |ui| ui.add_enabled(!muted, Number::new(&mut pct).range(0.0..=100.0).speed(0.5).max_decimals(0).suffix(" %")));
         if r.named(tr!("Layer volume")).on_hover_text(tr!("The volume of this layer's sounds, and of the sounds in the symbols on it")).changed() {
             live(app, tr_noop!("Layer Volume"), "layer.set_volume", json!({"layer": id, "volume": (pct / 100.0).clamp(0.0, 1.0)}));
         }
@@ -3628,15 +3526,15 @@ fn sound_rows(app: &mut App, ui: &mut egui::Ui, current: Option<anima_engine::do
     }
     let name = current.as_ref().and_then(|f| app.s.doc.sound(f.sound)).map_or_else(|| tr!("None").to_string(), |x| x.name.clone());
     row_prose(ui, tr!("Sound"), |ui| {
-        egui::ComboBox::from_id_salt("prop_sound")
+        Combo::new("prop_sound")
             .width(crate::theme::fit(ui, 150.0))
             .selected_text(name)
             .show_ui(ui, |ui| {
-                if ui.selectable_label(current.is_none(), tr!("None")).clicked() && current.is_some() {
+                if ui.choice(current.is_none(), tr!("None")).clicked() && current.is_some() {
                     app.run("sound.remove", json!({}));
                 }
                 for (id, n) in &sounds {
-                    if ui.selectable_label(current.as_ref().is_some_and(|f| f.sound.0 == *id), n.as_str()).clicked() {
+                    if ui.choice(current.as_ref().is_some_and(|f| f.sound.0 == *id), n.as_str()).clicked() {
                         app.run("sound.set", json!({"sound": id}));
                     }
                 }
@@ -3646,12 +3544,12 @@ fn sound_rows(app: &mut App, ui: &mut egui::Ui, current: Option<anima_engine::do
     });
     let Some(f) = current else { return };
     row_prose(ui, tr!("Sync"), |ui| {
-        egui::ComboBox::from_id_salt("prop_sync")
+        Combo::new("prop_sync")
             .width(crate::theme::fit(ui, 150.0))
             .selected_text(crate::i18n::t(f.sync.label()))
             .show_ui(ui, |ui| {
                 for m in SoundSync::ALL {
-                    if ui.selectable_label(f.sync == m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint())).clicked() {
+                    if ui.choice(f.sync == m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint())).clicked() {
                         app.run("sound.set", json!({"sync": m.key()}));
                     }
                 }
@@ -3663,15 +3561,15 @@ fn sound_rows(app: &mut App, ui: &mut egui::Ui, current: Option<anima_engine::do
         return;
     }
     row_prose(ui, tr!("Repeat"), |ui| {
-        egui::ComboBox::from_id_salt("prop_repeat")
+        Combo::new("prop_repeat")
             .width(crate::theme::fit(ui, 90.0))
             .selected_text(if f.looping { tr!("Loop") } else { tr!("Repeat") })
             .show_ui(ui, |ui| {
-                if ui.selectable_label(!f.looping, tr!("Repeat")).clicked() && f.looping {
+                if ui.choice(!f.looping, tr!("Repeat")).clicked() && f.looping {
                     app.run("sound.set", json!({"loop": false}));
                 }
                 if ui
-                    .selectable_label(f.looping, tr!("Loop"))
+                    .choice(f.looping, tr!("Loop"))
                     .on_hover_text(tr!("Plays again and again: to the end of the movie (event) or of this span (stream)"))
                     .clicked()
                     && !f.looping
@@ -3683,7 +3581,7 @@ fn sound_rows(app: &mut App, ui: &mut egui::Ui, current: Option<anima_engine::do
             .set_name(tr!("Repeat or loop"));
         if !f.looping {
             let mut n = f.repeat;
-            let r = with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut n).range(1..=anima_engine::doc::sound::MAX_REPEAT).suffix(" ×")));
+            let r = with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut n).range(1..=anima_engine::doc::sound::MAX_REPEAT).suffix(" ×")));
             if r.named(tr!("Times it plays")).on_hover_text(tr!("Times it plays in a row")).changed() {
                 live(app, tr_noop!("Sound repeat"), "sound.set", json!({"repeat": n}));
             }
@@ -3691,19 +3589,17 @@ fn sound_rows(app: &mut App, ui: &mut egui::Ui, current: Option<anima_engine::do
     });
     // The effect, as Animate's Effect menu, with the envelope editor beside it (ADR 0039).
     row_prose(ui, tr!("Effect"), |ui| {
-        egui::ComboBox::from_id_salt("prop_effect")
+        Combo::new("prop_effect")
             .width(crate::theme::fit(ui, 150.0))
             .selected_text(crate::i18n::t(f.effect.label()))
             .show_ui(ui, |ui| {
                 for e in SoundEffect::PRESETS {
-                    if ui.selectable_label(f.effect == e, crate::i18n::t(e.label())).on_hover_text(crate::i18n::t(e.hint())).clicked()
-                        && f.effect != e
-                    {
+                    if ui.choice(f.effect == e, crate::i18n::t(e.label())).on_hover_text(crate::i18n::t(e.hint())).clicked() && f.effect != e {
                         app.run("sound.set", json!({"effect": e.key()}));
                     }
                 }
                 let custom = matches!(f.effect, SoundEffect::Custom(_));
-                if ui.selectable_label(custom, tr!("Custom")).on_hover_text(crate::i18n::t(SoundEffect::Custom(Vec::new()).hint())).clicked() {
+                if ui.choice(custom, tr!("Custom")).on_hover_text(crate::i18n::t(SoundEffect::Custom(Vec::new()).hint())).clicked() {
                     if !custom {
                         app.run("sound.set", json!({"effect": "custom"}));
                     }
@@ -3713,7 +3609,7 @@ fn sound_rows(app: &mut App, ui: &mut egui::Ui, current: Option<anima_engine::do
             .response
             .set_name(tr!("Sound effect"));
         if ui
-            .small_button(tr!("Edit…"))
+            .small_press(tr!("Edit…"))
             .on_hover_text(tr!("Edit Envelope: the volume of each channel over the sound's time"))
             .named(tr!("Edit sound envelope"))
             .clicked()
@@ -3805,8 +3701,7 @@ fn tool_props(app: &mut App, ui: &mut egui::Ui) {
                 crate::theme::checkbox(ui, &mut st.use_stroke, "").named(tr!("Stroke")).on_hover_text(tr!("Stroke on/off"));
             }
             if !brush_line {
-                ui.add(egui::DragValue::new(&mut st.stroke_width).suffix(" px").speed(0.1).range(0.0..=100.0).max_decimals(1))
-                    .set_name(tr!("Stroke width"));
+                ui.add(Number::new(&mut st.stroke_width).suffix(" px").speed(0.1).range(0.0..=100.0).max_decimals(1)).set_name(tr!("Stroke width"));
             }
         });
     }
@@ -3843,16 +3738,16 @@ fn tool_props(app: &mut App, ui: &mut egui::Ui) {
     app.s.style = st;
     match app.tool {
         Tool::Rect => row(ui, tr!("Corners"), |ui| {
-            ui.add(egui::DragValue::new(&mut app.rect_radius).suffix(" px").range(0.0..=500.0)).set_name(tr!("Corner radius"));
+            ui.add(Number::new(&mut app.rect_radius).suffix(" px").range(0.0..=500.0)).set_name(tr!("Corner radius"));
         }),
         Tool::Star => polystar_props(app, ui),
         Tool::PaintBucket => row_prose(ui, tr!("Gap size"), |ui| {
-            egui::ComboBox::from_id_salt("bucket_gap")
+            Combo::new("bucket_gap")
                 .width(crate::theme::fit(ui, 170.0))
                 .selected_text(crate::i18n::t(app.bucket_gap.label()))
                 .show_ui(ui, |ui| {
                     for g in crate::app::GapSize::ALL {
-                        ui.selectable_value(&mut app.bucket_gap, g, crate::i18n::t(g.label()));
+                        ui.choose(&mut app.bucket_gap, g, crate::i18n::t(g.label()));
                     }
                 })
                 .response
@@ -3861,7 +3756,7 @@ fn tool_props(app: &mut App, ui: &mut egui::Ui) {
         Tool::Pencil => row(ui, tr!("Mode"), |ui| {
             use crate::pathtools::PencilMode;
             for m in [PencilMode::Smooth, PencilMode::Straighten, PencilMode::Ink] {
-                ui.selectable_value(&mut app.pencil_mode, m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint()));
+                ui.choose(&mut app.pencil_mode, m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint()));
             }
         }),
         Tool::Brush | Tool::PaintBrush => brush_props(app, ui),
@@ -3875,15 +3770,15 @@ fn polystar_props(app: &mut App, ui: &mut egui::Ui) {
     let o = &mut app.polystar;
     // "Shape", not Animate's "Style": the line style's row above is Style.
     row_prose(ui, tr!("Shape"), |ui| {
-        ui.selectable_value(&mut o.star, false, tr!("Polygon")).on_hover_text(tr!("Draws a regular polygon."));
-        ui.selectable_value(&mut o.star, true, tr!("Star")).on_hover_text(tr!("Draws a star."));
+        ui.choose(&mut o.star, false, tr!("Polygon")).on_hover_text(tr!("Draws a regular polygon."));
+        ui.choose(&mut o.star, true, tr!("Star")).on_hover_text(tr!("Draws a star."));
     });
     row(ui, if o.star { tr!("Points") } else { tr!("Sides") }, |ui| {
-        ui.add(egui::DragValue::new(&mut o.sides).range(3..=32)).set_name(if o.star { tr!("Number of points") } else { tr!("Number of sides") });
+        ui.add(Number::new(&mut o.sides).range(3..=32)).set_name(if o.star { tr!("Number of points") } else { tr!("Number of sides") });
     });
     if o.star {
         row(ui, tr!("Point size"), |ui| {
-            ui.add(egui::DragValue::new(&mut o.point_size).range(0.0..=1.0).speed(0.01).fixed_decimals(2))
+            ui.add(Number::new(&mut o.point_size).range(0.0..=1.0).speed(0.01).fixed_decimals(2))
                 .on_hover_text(tr!("How deep the points are: near 0 they are thin spikes, at 1 the star is the polygon through its tips."))
                 .set_name(tr!("Star point size"));
         });
@@ -3908,9 +3803,7 @@ fn eraser_props(app: &mut App, ui: &mut egui::Ui) {
     });
     ui.add_enabled_ui(!o.faucet, |ui| {
         row(ui, tr!("Size"), |ui| {
-            let r = ui
-                .add(egui::DragValue::new(&mut o.size).suffix(" px").speed(0.25).range(SIZE_MIN..=SIZE_MAX).max_decimals(1))
-                .named(tr!("Eraser size"));
+            let r = ui.add(Number::new(&mut o.size).suffix(" px").speed(0.25).range(SIZE_MIN..=SIZE_MAX).max_decimals(1)).named(tr!("Eraser size"));
             if !keys.is_empty() {
                 r.on_hover_text(tr!("Eraser size ({keys})", keys = keys));
             }
@@ -3919,16 +3812,16 @@ fn eraser_props(app: &mut App, ui: &mut egui::Ui) {
             for (shape, label, hint) in
                 [(TipShape::Round, tr!("Round"), tr!("A round eraser")), (TipShape::Square, tr!("Square"), tr!("A square eraser"))]
             {
-                ui.selectable_value(&mut o.shape, shape, label).on_hover_text(hint);
+                ui.choose(&mut o.shape, shape, label).on_hover_text(hint);
             }
         });
         row_prose(ui, tr!("Mode"), |ui| {
-            egui::ComboBox::from_id_salt("erase_mode")
+            Combo::new("erase_mode")
                 .width(crate::theme::fit(ui, 170.0))
                 .selected_text(crate::i18n::t(o.mode.label()))
                 .show_ui(ui, |ui| {
                     for m in EraseMode::ALL {
-                        ui.selectable_value(&mut o.mode, m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint()));
+                        ui.choose(&mut o.mode, m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint()));
                     }
                 })
                 .response
@@ -3937,7 +3830,7 @@ fn eraser_props(app: &mut App, ui: &mut egui::Ui) {
     });
     row_prose(ui, tr!("Stage"), |ui| {
         if ui
-            .button(tr!("Erase Everything…"))
+            .press(tr!("Erase Everything…"))
             .on_hover_text(tr!("Clears every visible, unlocked layer at this frame, as double-clicking the Eraser tool does. You can undo it"))
             .clicked()
         {
@@ -3963,15 +3856,14 @@ fn brush_props(app: &mut App, ui: &mut egui::Ui) {
         .join(" / ");
     let b = crate::brushtool::options_mut(app);
     row(ui, tr!("Size"), |ui| {
-        let r =
-            ui.add(egui::DragValue::new(&mut b.size).suffix(" px").speed(0.25).range(SIZE_MIN..=SIZE_MAX).max_decimals(1)).named(tr!("Brush size"));
+        let r = ui.add(Number::new(&mut b.size).suffix(" px").speed(0.25).range(SIZE_MIN..=SIZE_MAX).max_decimals(1)).named(tr!("Brush size"));
         if !keys.is_empty() {
             r.on_hover_text(tr!("Brush size ({keys})", keys = keys));
         }
     });
     if paint_brush {
         row(ui, tr!("Smoothing"), |ui| {
-            ui.add(egui::DragValue::new(&mut b.smoothing).speed(0.5).range(0.0..=100.0).max_decimals(0))
+            ui.add(Number::new(&mut b.smoothing).speed(0.5).range(0.0..=100.0).max_decimals(0))
                 .named(tr!("Brush smoothing"))
                 .on_hover_text(tr!("How much the stroke is smoothed: 0 follows the hand closely"));
         });
@@ -3981,31 +3873,31 @@ fn brush_props(app: &mut App, ui: &mut egui::Ui) {
         for (shape, label, hint) in
             [(TipShape::Round, tr!("Round"), tr!("A round or oval tip")), (TipShape::Square, tr!("Square"), tr!("A square or flat tip"))]
         {
-            ui.selectable_value(&mut b.shape, shape, label).on_hover_text(hint);
+            ui.choose(&mut b.shape, shape, label).on_hover_text(hint);
         }
     });
     row(ui, tr!("Angle"), |ui| {
-        ui.add(egui::DragValue::new(&mut b.angle).suffix("°").speed(1.0).range(0.0..=180.0).max_decimals(0))
+        ui.add(Number::new(&mut b.angle).suffix("°").speed(1.0).range(0.0..=180.0).max_decimals(0))
             .named(tr!("Brush angle"))
             .on_hover_text(tr!("Turns a flattened tip (clockwise)"));
     });
     row(ui, tr!("Roundness"), |ui| {
-        ui.add(egui::DragValue::new(&mut b.roundness).suffix(" %").speed(0.5).range(5.0..=100.0).max_decimals(0))
+        ui.add(Number::new(&mut b.roundness).suffix(" %").speed(0.5).range(5.0..=100.0).max_decimals(0))
             .named(tr!("Brush roundness"))
             .on_hover_text(tr!("100 %: as wide as it is tall. Less flattens the tip, for calligraphic strokes"));
     });
     row(ui, tr!("Smoothing"), |ui| {
-        ui.add(egui::DragValue::new(&mut b.smoothing).speed(0.5).range(0.0..=100.0).max_decimals(0))
+        ui.add(Number::new(&mut b.smoothing).speed(0.5).range(0.0..=100.0).max_decimals(0))
             .named(tr!("Brush smoothing"))
             .on_hover_text(tr!("How much the stroke is smoothed: 0 follows the hand closely"));
     });
     row_prose(ui, tr!("Mode"), |ui| {
-        egui::ComboBox::from_id_salt("brush_mode")
+        Combo::new("brush_mode")
             .width(crate::theme::fit(ui, 170.0))
             .selected_text(crate::i18n::t(b.mode.label()))
             .show_ui(ui, |ui| {
                 for m in PaintMode::ALL {
-                    ui.selectable_value(&mut b.mode, m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint()));
+                    ui.choose(&mut b.mode, m, crate::i18n::t(m.label())).on_hover_text(crate::i18n::t(m.hint()));
                 }
             })
             .response
@@ -4071,7 +3963,7 @@ fn profile_picker(
     row_prose(ui, tr!("Width"), |ui| {
         profile_preview(ui, current, vec2(44.0, 12.0), T.text_dim, None);
         let menu = ui.scope_id().with(which);
-        egui::ComboBox::from_id_salt(menu)
+        Combo::new(menu)
             .width(crate::theme::fit(ui, 150.0))
             .selected_text(label)
             .show_ui(ui, |ui| {
@@ -4080,7 +3972,7 @@ fn profile_picker(
                     let r = ui.horizontal(|ui| {
                         let name = crate::i18n::t(pr.label());
                         let pic = profile_preview(ui, pr.profile().as_ref(), vec2(44.0, 12.0), if on { T.text } else { T.text_dim }, Some(name));
-                        let lab = ui.selectable_label(on, name);
+                        let lab = ui.choice(on, name);
                         pic.clicked() || lab.clicked()
                     });
                     if r.inner && (!on || differs) {
@@ -4137,7 +4029,7 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
     let kind = st.dash_kind();
     row_prose(ui, tr!("Style"), |ui| {
         line_preview(ui, kind, vec2(44.0, 12.0), T.text_dim);
-        egui::ComboBox::from_id_salt((which, "line_style"))
+        Combo::new((which, "line_style"))
             .width(crate::theme::fit(ui, 110.0))
             .selected_text(crate::i18n::t(kind.label()))
             .show_ui(ui, |ui| {
@@ -4145,7 +4037,7 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
                     let on = k == kind;
                     let r = ui.horizontal(|ui| {
                         line_preview(ui, k, vec2(44.0, 12.0), if on { T.text } else { T.text_dim });
-                        ui.selectable_label(on, crate::i18n::t(k.label())).clicked()
+                        ui.choice(on, crate::i18n::t(k.label())).clicked()
                     });
                     if r.inner && !on {
                         edit = Some(LineEdit { label: tr_noop!("Stroke style"), params: json!({"style": k.key()}), drag: false });
@@ -4165,7 +4057,7 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
                 let mut changed = false;
                 for (i, name, hint) in [(0usize, tr!("Dash length"), tr!("Length of each dash")), (1, tr!("Gap length"), tr!("Length of each gap"))] {
                     if let Some(x) = v.get_mut(i) {
-                        let r = ui.add(egui::DragValue::new(x).suffix(" px").speed(0.1).range(0.0..=1000.0).max_decimals(1)).named(name);
+                        let r = ui.add(Number::new(x).suffix(" px").speed(0.1).range(0.0..=1000.0).max_decimals(1)).named(name);
                         changed |= r.on_hover_text(hint).changed();
                     }
                 }
@@ -4182,7 +4074,7 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
         Some(Dash::Dotted { spacing }) => {
             let mut sp = *spacing;
             row(ui, tr!("Spacing"), |ui| {
-                let r = ui.add(egui::DragValue::new(&mut sp).suffix(" px").speed(0.1).range(0.0..=1000.0).max_decimals(1)).named(tr!("Dot spacing"));
+                let r = ui.add(Number::new(&mut sp).suffix(" px").speed(0.1).range(0.0..=1000.0).max_decimals(1)).named(tr!("Dot spacing"));
                 if r.on_hover_text(tr!("Space between the dots")).changed() {
                     edit = Some(LineEdit { label: tr_noop!("Dot spacing"), params: json!({"dot_spacing": sp}), drag: true });
                 }
@@ -4191,12 +4083,12 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
         None => {}
     }
     row_prose(ui, tr!("Cap"), |ui| {
-        egui::ComboBox::from_id_salt((which, "line_cap"))
+        Combo::new((which, "line_cap"))
             .width(crate::theme::fit(ui, 110.0))
             .selected_text(crate::i18n::t(st.cap.label()))
             .show_ui(ui, |ui| {
                 for c in Cap::ALL {
-                    if ui.selectable_label(c == st.cap, crate::i18n::t(c.label())).clicked() && c != st.cap {
+                    if ui.choice(c == st.cap, crate::i18n::t(c.label())).clicked() && c != st.cap {
                         edit = Some(LineEdit { label: tr_noop!("Stroke cap"), params: json!({"cap": c.key()}), drag: false });
                     }
                 }
@@ -4209,12 +4101,12 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
         }
     });
     row_prose(ui, tr!("Join"), |ui| {
-        egui::ComboBox::from_id_salt((which, "line_join"))
+        Combo::new((which, "line_join"))
             .width(crate::theme::fit(ui, 110.0))
             .selected_text(crate::i18n::t(st.join.label()))
             .show_ui(ui, |ui| {
                 for j in Join::ALL {
-                    if ui.selectable_label(j == st.join, crate::i18n::t(j.label())).clicked() && j != st.join {
+                    if ui.choice(j == st.join, crate::i18n::t(j.label())).clicked() && j != st.join {
                         edit = Some(LineEdit { label: tr_noop!("Stroke join"), params: json!({"join": j.key()}), drag: false });
                     }
                 }
@@ -4226,7 +4118,7 @@ fn line_style_rows(ui: &mut egui::Ui, which: ProfileRow, st: &anima_engine::doc:
     if st.join == Join::Miter {
         let mut m = st.miter_limit;
         row(ui, tr!("Miter"), |ui| {
-            let r = ui.add(egui::DragValue::new(&mut m).speed(0.05).range(1.0..=100.0).max_decimals(1)).named(tr!("Miter limit"));
+            let r = ui.add(Number::new(&mut m).speed(0.05).range(1.0..=100.0).max_decimals(1)).named(tr!("Miter limit"));
             if r.on_hover_text(tr!("Corners sharper than this are bevelled: how far a point may reach, in stroke widths")).changed() {
                 edit = Some(LineEdit { label: tr_noop!("Miter limit"), params: json!({"miter": m}), drag: true });
             }

@@ -7,6 +7,7 @@
 
 use crate::a11y::{self, Named};
 use crate::app::App;
+use crate::own::{self, Button, Combo, Controls as _};
 use crate::platform;
 use crate::theme::{self, FORM_LABEL_DOCK, T, TARGET, Type, form_row, text};
 use anima_engine::plugins::{ParamKind, Plugin, SelectionNeed};
@@ -124,7 +125,7 @@ fn preview(app: &mut App) {
 
 /// The Commands menu: the installed plug-ins, then the plug-in commands from the registry.
 pub fn menu(app: &mut App, ui: &mut egui::Ui, cmds: &[CommandSpec], item: impl Fn(&mut App, &mut egui::Ui, &CommandSpec)) {
-    ui.menu_button(tr!("Plug-ins"), |ui| {
+    ui.menu(tr!("Plug-ins"), |ui| {
         ui.set_min_width(220.0);
         let list: Vec<Arc<Plugin>> = app.s.plugins.list().filter(|p| is_command(p)).cloned().collect();
         if list.is_empty() {
@@ -132,7 +133,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui, cmds: &[CommandSpec], item: impl F
         }
         for p in list {
             let why = blocked(&app.s, &p);
-            let r = ui.add_enabled(why.is_none(), egui::Button::new(label(&p)));
+            let r = ui.add_enabled(why.is_none(), Button::new(label(&p)));
             let r = if p.manifest().description.is_empty() { r } else { r.on_hover_text(&p.manifest().description) };
             let r = match why {
                 Some(w) => r.on_disabled_hover_text(w),
@@ -183,11 +184,11 @@ pub(crate) fn control(ui: &mut egui::Ui, name: &str, kind: &ParamKind, v: &mut V
         ParamKind::Choice { options, .. } => {
             let mut cur = v.as_str().unwrap_or("").to_string();
             let mut changed = false;
-            egui::ComboBox::from_id_salt(ui.next_auto_id())
+            Combo::new(ui.next_auto_id())
                 .selected_text(text(Type::Body, cur.clone()))
                 .show_ui(ui, |ui| {
                     for o in options {
-                        changed |= ui.selectable_value(&mut cur, o.clone(), text(Type::Body, o.clone())).changed();
+                        changed |= ui.choose(&mut cur, o.clone(), text(Type::Body, o.clone())).changed();
                     }
                 })
                 .response
@@ -219,10 +220,7 @@ fn dialog(app: &mut App, ctx: &egui::Context) {
     let (mut ok, mut cancel) = (false, false);
     let id = egui::Id::unique("plugin_dialog");
     // Beside the stage, with no dimming, so the preview stays in view.
-    let area = egui::Modal::default_area(id).anchor(egui::Align2::RIGHT_TOP, [-10.0, 96.0]);
-    egui::Modal::new(id).area(area).backdrop_color(egui::Color32::TRANSPARENT).show(ctx, |ui| {
-        ui.set_width(340.0);
-        ui.label(text(Type::Title, m.name.clone()));
+    cancel |= own::Dialog::new(id, m.name.clone()).aside(egui::vec2(10.0, 96.0)).show(ctx, crate::own::look(), |ui| {
         let by = [m.author.as_str(), m.version.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
         if !by.is_empty() {
             ui.label(text(Type::Caption, tr!("Plug-in · {by}", by = by)));
@@ -246,11 +244,11 @@ fn dialog(app: &mut App, ctx: &egui::Context) {
         }
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(tr!("Cancel")).min_size(egui::vec2(96.0, TARGET + 4.0))).clicked() {
+            if ui.add(Button::new(tr!("Cancel")).min_size(egui::vec2(96.0, TARGET + 4.0))).clicked() {
                 cancel = true;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let run = egui::Button::new(text(Type::Body, tr!("OK")).strong()).fill(T.accent_dim).min_size(egui::vec2(96.0, TARGET + 4.0));
+                let run = Button::new(text(Type::Body, tr!("OK")).strong().color(T.on_fill)).fill(T.accent).min_size(egui::vec2(96.0, TARGET + 4.0));
                 if ui.add(run).clicked() {
                     ok = true;
                 }
@@ -313,12 +311,12 @@ fn manager(app: &mut App, ctx: &egui::Context) {
                     ui.label(text(Type::Data, m.version.clone()));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(tr!("Remove…")).clicked() {
+                    if ui.press(tr!("Remove…")).clicked() {
                         action = Some(("plugin.remove", p.id().to_string()));
                     }
                     match m.kind {
                         anima_engine::plugins::Kind::Exporter => {
-                            if ui.button(tr!("Export…")).on_hover_text(tr!("Export the movie in this format")).clicked() {
+                            if ui.press(tr!("Export…")).on_hover_text(tr!("Export the movie in this format")).clicked() {
                                 action = Some(("export", p.id().to_string()));
                             }
                         }
@@ -327,7 +325,7 @@ fn manager(app: &mut App, ctx: &egui::Context) {
                         }
                         _ => {
                             let why = blocked(&app.s, p);
-                            let r = ui.add_enabled(why.is_none(), egui::Button::new(if m.params.is_empty() { tr!("Run") } else { tr!("Run…") }));
+                            let r = ui.add_enabled(why.is_none(), Button::new(if m.params.is_empty() { tr!("Run") } else { tr!("Run…") }));
                             if let Some(w) = why {
                                 r.on_disabled_hover_text(w);
                             } else if r.clicked() {
@@ -356,14 +354,14 @@ fn manager(app: &mut App, ctx: &egui::Context) {
         });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            if ui.button(tr!("Install Plug-in…")).clicked() {
+            if ui.press(tr!("Install Plug-in…")).clicked() {
                 action = Some(("plugin.install", String::new()));
             }
-            if ui.add_enabled(folder.is_some(), egui::Button::new(tr!("Reload"))).clicked() {
+            if ui.add_enabled(folder.is_some(), Button::new(tr!("Reload"))).clicked() {
                 action = Some(("plugin.reload", String::new()));
             }
             if let Some(f) = &folder
-                && ui.add_enabled(f.exists(), egui::Button::new(tr!("Show Folder"))).clicked()
+                && ui.add_enabled(f.exists(), Button::new(tr!("Show Folder"))).clicked()
             {
                 action = Some(("show", f.display().to_string()));
             }

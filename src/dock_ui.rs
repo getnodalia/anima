@@ -9,6 +9,7 @@ use crate::a11y::{self, Region};
 use crate::app::App;
 use crate::dock::{Group, Layout, Panel, Place, Side, Target, Zone};
 use crate::icons::Icon;
+use crate::own::{Area, Button, Controls as _};
 use crate::theme::{self, T, Type, font, text};
 use egui::{Id, Pos2, Rect, Role, Sense, Stroke, StrokeKind, pos2, vec2};
 use std::collections::{HashMap, HashSet};
@@ -49,6 +50,23 @@ pub fn fit_tabs(want: &[f32], room: f32) -> Vec<f32> {
         cap = *w;
     }
     want.iter().map(|w| w.min(cap.max(MIN_TAB))).collect()
+}
+
+/// [`fit_tabs`], but the `shown` tab keeps its whole name as long as the others keep the narrowest
+/// width of one: it says what is under it.
+pub fn fit_tabs_around(shown: usize, want: &[f32], room: f32) -> Vec<f32> {
+    let even = fit_tabs(want, room);
+    let (Some(whole), Some(got)) = (want.get(shown), even.get(shown)) else { return even };
+    let others: Vec<f32> = want.iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, w)| *w).collect();
+    let gaps = TAB_GAP * others.len() as f32;
+    let least: f32 = others.iter().map(|w| w.min(MIN_TAB)).sum();
+    let own = whole.min(room - gaps - least);
+    if own <= *got {
+        return even;
+    }
+    let mut widths = fit_tabs(&others, room - own - TAB_GAP);
+    widths.insert(shown, own);
+    widths
 }
 
 /// How far from an edge of the stage a dragged tab docks on that side, as a part of the stage.
@@ -704,7 +722,7 @@ fn band_header(ui: &mut egui::Ui, side: Side, g: &Group, rect: Rect, first_group
     let active_i = g.active.min(g.tabs.len().saturating_sub(1));
     let names: Vec<&str> = g.tabs.iter().map(|t| crate::i18n::t(t.label())).collect();
     let natural: Vec<f32> = names.iter().map(|n| p.layout_no_wrap(n.to_string(), font(Type::Heading), T.text).rect.width() + TAB_PAD).collect();
-    let mut widths = fit_tabs(&natural, strip.width());
+    let mut widths = fit_tabs_around(active_i, &natural, strip.width());
     // Too narrow even for the shrunk tabs: the strip scrolls, and the shown tab keeps as much of
     // its name as the strip holds.
     if widths.iter().sum::<f32>() + TAB_GAP * widths.len().saturating_sub(1) as f32 > strip.width()
@@ -840,7 +858,7 @@ pub(crate) fn tab_row(
         // Dragged, the tab moves its panel (a drag begins only once the pointer moves, so a
         // click still shows it).
         let label = text(Type::Heading, crate::i18n::t(tab.label())).color(if on { theme::color(Type::Heading) } else { T.text_dim });
-        let pill = egui::Button::selectable(on, label).fill(egui::Color32::TRANSPARENT).corner_radius(theme::PILL_RADIUS);
+        let pill = Button::choice(on, label).fill(egui::Color32::TRANSPARENT).corner_radius(f32::from(theme::PILL_RADIUS));
         let r = ui.add(pill).interact(Sense::drag());
         if r.drag_started() && app.dock_view.drag.is_none() {
             app.dock_view.drag = Some(Drag::Panel(*tab));
@@ -942,7 +960,7 @@ pub(crate) fn menu_button(ui: &mut egui::Ui, at: Where, p: Panel, r: Rect, layou
 /// does, from the keyboard.
 pub(crate) fn panel_menu(ui: &mut egui::Ui, at: Where, p: Panel, layout: &Layout, acts: &mut Vec<Act>) {
     let item = |ui: &mut egui::Ui, label: &str| {
-        let c = ui.button(label).clicked();
+        let c = ui.press(label).clicked();
         if c {
             ui.close();
         }
@@ -981,7 +999,7 @@ pub(crate) fn panel_menu(ui: &mut egui::Ui, at: Where, p: Panel, layout: &Layout
         }
     }
     if !others.is_empty() {
-        ui.menu_button(tr!("Stack With"), |ui| {
+        ui.menu(tr!("Stack With"), |ui| {
             for (with, name) in &others {
                 if item(ui, name) {
                     acts.push(Act::Move(p, Target::Stack(*with)));
@@ -1027,7 +1045,7 @@ pub fn panel_body(app: &mut App, ui: &mut egui::Ui, p: Panel) {
     // width, a row that can't fit can't widen every other one (ADR 0087).
     let width = ui.available_width();
     let pad = |x: i8, y: i8| egui::Frame::NONE.inner_margin(egui::Margin::symmetric(x, y));
-    let scroll = |salt: &'static str| egui::ScrollArea::vertical().id_salt(salt).auto_shrink([false, false]);
+    let scroll = |salt: &'static str| Area::vertical().id_salt(salt).auto_shrink([false, false]);
     let held = |ui: &mut egui::Ui| ui.set_max_width(width);
     match p {
         Panel::Properties => {
@@ -1618,6 +1636,19 @@ mod tests {
         assert_eq!(fit_tabs(&[60.0, 120.0, 140.0], 20.0), vec![MIN_TAB; 3]);
         assert_eq!(fit_tabs(&[30.0, 120.0], 20.0), vec![30.0, MIN_TAB]);
         assert!(fit_tabs(&[], 10.0).is_empty());
+    }
+
+    #[test]
+    fn the_shown_tab_keeps_its_whole_name_while_the_others_have_the_narrowest() {
+        // All fit, or the shown one is short already: as they share the room evenly.
+        assert_eq!(fit_tabs_around(1, &[60.0, 80.0], 200.0), vec![60.0, 80.0]);
+        assert_eq!(fit_tabs_around(0, &[60.0, 120.0, 140.0], 250.0), fit_tabs(&[60.0, 120.0, 140.0], 250.0));
+        // The shown one is whole, and the other has what is left.
+        assert_eq!(fit_tabs_around(0, &[110.0, 210.0], 200.0), vec![110.0, 90.0 - TAB_GAP]);
+        // No room for that: it has all but the least of the others.
+        assert_eq!(fit_tabs_around(1, &[110.0, 210.0], 200.0), vec![MIN_TAB, 200.0 - MIN_TAB - TAB_GAP]);
+        assert_eq!(fit_tabs_around(1, &[110.0, 210.0], 20.0), vec![MIN_TAB; 2]);
+        assert!(fit_tabs_around(0, &[], 10.0).is_empty());
     }
 
     #[test]

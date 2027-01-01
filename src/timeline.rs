@@ -4,6 +4,7 @@ use crate::a11y::{self, Named};
 use crate::app::App;
 use crate::icons::{self, Icon};
 use crate::menus;
+use crate::own::{Area, Button, Combo, Controls as _, Field};
 use crate::theme::{SQUARE, T, TARGET, Type, color, font, text, to_color32, with_type};
 use anima_engine::doc::{Layer, LayerId, LayerKind, TweenKind};
 use egui::{Align2, Color32, Rect, Role, Sense, Stroke, StrokeKind, pos2, vec2};
@@ -504,12 +505,10 @@ fn volume(app: &mut App, ui: &mut egui::Ui) {
     let r = ui
         .scope(|ui| {
             ui.spacing_mut().slider_width = VOLUME_W;
-            // A capsule is at least twice as long as it is high: the default 26 pt would outgrow VOLUME_W.
-            let slider = nodalia_theme::slider::Slider::new(&mut pct, 0.0..=100.0).step_by(1.0).show_value(false);
-            ui.add_enabled(!muted, slider.height(SMALL_SLIDER))
+            let look = a11y::SliderLook { step: Some(1.0), height: Some(SMALL_SLIDER), ..Default::default() };
+            ui.add_enabled_ui(!muted, |ui| a11y::bar(ui, &mut pct, 0.0..=100.0, tr!("Playback volume"), look)).inner
         })
-        .inner
-        .named(tr!("Playback volume"));
+        .inner;
     let r = r.on_hover_text(tr!("Playback volume: {pct} %", pct = pct));
     if r.changed() {
         // Heard at once while dragging; written to the preferences when the drag ends.
@@ -536,10 +535,8 @@ pub fn header_tools(app: &mut App, ui: &mut egui::Ui, width: f32) {
     let key = egui::Id::unique("tl_header_width");
     let last = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(width);
     ui.add_space((width - last).max(0.0));
-    let out = egui::ScrollArea::horizontal()
-        .id_salt("tl_header")
-        .max_width(width.max(40.0))
-        .show(ui, |ui| ui.horizontal(|ui| header(app, ui)).response.rect.width());
+    let out =
+        Area::horizontal().id_salt("tl_header").max_width(width.max(40.0)).show(ui, |ui| ui.horizontal(|ui| header(app, ui)).response.rect.width());
     app.tl_header_spill = out.content_size.x - out.inner_rect.width();
     if (out.inner - last).abs() > 0.5 {
         ui.data_mut(|d| d.insert_temp(key, out.inner));
@@ -1072,16 +1069,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 for id in ["layer.rename", "layer.toggle_visible", "layer.toggle_lock"] {
                     menus::cmd_item(app, ui, id);
                 }
-                if ui.button(tr!("Properties…")).clicked() {
+                if ui.press(tr!("Properties…")).clicked() {
                     crate::layer_props::open(app, Some(layer.id));
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(tr!("Preview Through Camera")).clicked() {
+                if ui.press(tr!("Preview Through Camera")).clicked() {
                     app.toggle_camera_preview();
                     ui.close();
                 }
-                if ui.button(tr!("Remove Camera")).clicked() {
+                if ui.press(tr!("Remove Camera")).clicked() {
                     app.request("camera.remove", json!({}));
                     ui.close();
                 }
@@ -1101,7 +1098,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 app.run("layer.set_onion", json!({"layer": layer.id.0}));
             }
             // Opacity (ADR 0111, #279): one click for the usual values; any other in Properties.
-            ui.menu_button(tr!("Opacity"), |ui| {
+            ui.menu(tr!("Opacity"), |ui| {
                 let now = (layer.shown_opacity() * 100.0).round() as u32;
                 for o in [100u32, 75, 50, 25, 0] {
                     if menus::check_item(ui, &format!("{o} %"), now == o, true) {
@@ -1109,14 +1106,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     }
                 }
             });
-            ui.menu_button(tr!("Layer Height"), |ui| {
+            ui.menu(tr!("Layer Height"), |ui| {
                 for h in 1..=anima_engine::doc::MAX_LAYER_HEIGHT {
                     if menus::check_item(ui, &format!("{} %", u32::from(h) * 100), layer.height() == h, true) {
                         app.run("layer.set_height", json!({"layer": layer.id.0, "height": u32::from(h) * 100}));
                     }
                 }
             });
-            if ui.button(tr!("Properties…")).clicked() {
+            if ui.press(tr!("Properties…")).clicked() {
                 crate::layer_props::open(app, Some(layer.id));
                 ui.close();
             }
@@ -1569,7 +1566,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ui.separator();
             let here = app.s.active_layer().and_then(|l| l.keyframe_at(app.s.frame));
             if here.is_some_and(|k| k.motion.is_some()) {
-                if ui.button(tr!("Motion Editor")).clicked() {
+                if ui.press(tr!("Motion Editor")).clicked() {
                     app.show_panel(crate::dock::Panel::MotionEditor);
                     ui.close();
                 }
@@ -1577,11 +1574,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 menus::cmd_item(app, ui, "timeline.remove_tween");
                 ui.separator();
                 let (split, join) = motion_cuts(app);
-                if ui.add_enabled(split, egui::Button::new(tr!("Split Motion"))).clicked() {
+                if ui.add_enabled(split, Button::new(tr!("Split Motion"))).clicked() {
                     split_motion(app);
                     ui.close();
                 }
-                if ui.add_enabled(join.is_some(), egui::Button::new(tr!("Join Motion"))).clicked() {
+                if ui.add_enabled(join.is_some(), Button::new(tr!("Join Motion"))).clicked() {
                     join_motion(app, join);
                     ui.close();
                 }
@@ -1595,7 +1592,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     menus::cmd_item(app, ui, "timeline.remove_tween");
                     ui.separator();
                     // Eases (ADR 0081): the window, and an ease carried from one tween to another.
-                    if ui.button(tr!("Edit Ease…")).clicked() {
+                    if ui.press(tr!("Edit Ease…")).clicked() {
                         crate::ease_editor::open_here(app);
                         ui.close();
                     }
@@ -1896,8 +1893,7 @@ fn color_menu(app: &mut App, ui: &mut egui::Ui, layer: LayerId, color: anima_eng
     ui.horizontal(|ui| {
         let id = ui.scope_id().with(("layer_hex", layer.0));
         let mut hex = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| color.to_hex());
-        let r = with_type(ui, Type::Data, |ui| ui.add(egui::TextEdit::singleline(&mut hex).desired_width(72.0).char_limit(9)))
-            .named(tr!("Layer colour as hex"));
+        let r = with_type(ui, Type::Data, |ui| ui.add(Field::line(&mut hex).desired_width(72.0).char_limit(9))).named(tr!("Layer colour as hex"));
         if r.changed() {
             ui.data_mut(|d| d.insert_temp(id, hex.clone()));
         }
@@ -1906,7 +1902,7 @@ fn color_menu(app: &mut App, ui: &mut egui::Ui, layer: LayerId, color: anima_eng
             let typed = if hex.starts_with('#') { hex.trim().to_string() } else { format!("#{}", hex.trim()) };
             app.run("layer.set_color", json!({"layer": layer.0, "color": typed}));
         }
-        if ui.button(tr!("More…")).on_hover_text(tr!("Pick any colour in Layer Properties")).clicked() {
+        if ui.press(tr!("More…")).on_hover_text(tr!("Pick any colour in Layer Properties")).clicked() {
             crate::layer_props::open(app, Some(layer));
             ui.close();
         }
@@ -2170,18 +2166,18 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
     let in_tween = here.and_then(|k| k.tween.clone());
     let in_motion = here.is_some_and(|k| k.motion.is_some());
     if in_motion {
-        egui::ComboBox::from_id_salt("tl_kind")
+        Combo::new("tl_kind")
             .width(120.0)
             .selected_text(tr!("Motion tween"))
             .show_ui(ui, |ui| {
-                if ui.selectable_label(false, tr!("Motion Editor")).on_hover_text(tr!("Edit the property curves")).clicked() {
+                if ui.choice(false, tr!("Motion Editor")).on_hover_text(tr!("Edit the property curves")).clicked() {
                     app.show_panel(crate::dock::Panel::MotionEditor);
                 }
                 ui.separator();
-                if ui.selectable_label(false, tr!("Classic tween")).on_hover_text(tr!("Tween to the next keyframe instead")).clicked() {
+                if ui.choice(false, tr!("Classic tween")).on_hover_text(tr!("Tween to the next keyframe instead")).clicked() {
                     app.run("timeline.create_tween", json!({}));
                 }
-                if ui.selectable_label(false, tr!("Remove tween")).clicked() {
+                if ui.choice(false, tr!("Remove tween")).clicked() {
                     app.invoke("timeline.remove_tween");
                 }
             })
@@ -2199,22 +2195,21 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
             }
             // The tween's kind: classic ⇄ shape (keeping the easing), or none.
             let shape = tw.kind == TweenKind::Shape;
-            egui::ComboBox::from_id_salt("tl_kind")
+            Combo::new("tl_kind")
                 .width(104.0)
                 .selected_text(if shape { tr!("Shape tween") } else { tr!("Classic tween") })
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(!shape, tr!("Classic tween")).on_hover_text(tr!("Moves, scales, rotates and recolours")).clicked() && shape
-                    {
+                    if ui.choice(!shape, tr!("Classic tween")).on_hover_text(tr!("Moves, scales, rotates and recolours")).clicked() && shape {
                         app.run("timeline.create_tween", json!({}));
                     }
-                    if ui.selectable_label(shape, tr!("Shape tween")).on_hover_text(tr!("Also morphs one shape into another")).clicked() && !shape {
+                    if ui.choice(shape, tr!("Shape tween")).on_hover_text(tr!("Also morphs one shape into another")).clicked() && !shape {
                         app.run("timeline.create_shape_tween", json!({}));
                     }
-                    if ui.selectable_label(false, tr!("Motion tween")).on_hover_text(tr!("Animate each property on its own curve")).clicked() {
+                    if ui.choice(false, tr!("Motion tween")).on_hover_text(tr!("Animate each property on its own curve")).clicked() {
                         app.run("timeline.create_motion_tween", json!({}));
                     }
                     ui.separator();
-                    if ui.selectable_label(false, tr!("Remove tween")).clicked() {
+                    if ui.choice(false, tr!("Remove tween")).clicked() {
                         app.invoke("timeline.remove_tween");
                     }
                 })
@@ -2224,7 +2219,7 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
         None if in_motion => {}
         None => {
             // One menu for the three kinds keeps the header short.
-            egui::ComboBox::from_id_salt("tl_create")
+            Combo::new("tl_create")
                 .width(120.0)
                 .selected_text(tr!("Create tween"))
                 .show_ui(ui, |ui| {
@@ -2237,7 +2232,7 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
                         (tr!("Classic tween"), tr!("Tween to the next keyframe"), "timeline.create_tween"),
                         (tr!("Shape tween"), tr!("Morph this keyframe's shapes into the next keyframe's"), "timeline.create_shape_tween"),
                     ] {
-                        if ui.selectable_label(false, label).on_hover_text(tip).clicked() {
+                        if ui.choice(false, label).on_hover_text(tip).clicked() {
                             app.run(id, json!({}));
                         }
                     }

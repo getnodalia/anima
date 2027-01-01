@@ -7,6 +7,7 @@
 use crate::a11y::{self, Named};
 use crate::app::App;
 use crate::icons::{self, Icon};
+use crate::own::{Area, Button, Combo, Controls as _, Field};
 use crate::theme::{T, TARGET, Type, color, font, text, with_type};
 use anima_engine::StateId;
 use anima_engine::cmds_library::entry_json;
@@ -390,7 +391,7 @@ fn drag_ghost(app: &App, ctx: &egui::Context) {
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("library_ghost")));
     let galley = painter.layout_no_wrap(label, font(Type::Body), color(Type::Body));
     let at = p + vec2(14.0, -galley.size().y - 8.0);
-    painter.rect_filled(Rect::from_min_size(at, galley.size()).expand(4.0), T.rc(), T.accent_dim);
+    painter.rect_filled(Rect::from_min_size(at, galley.size()).expand(4.0), T.rc(), T.row_selected);
     painter.galley(at, galley, color(Type::Body));
 }
 
@@ -445,7 +446,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                 import = key("file.import")
             ),
         ));
-        if ui.button(tr!("New Folder")).clicked() {
+        if ui.press(tr!("New Folder")).clicked() {
             new_folder(app);
         }
         return;
@@ -525,16 +526,16 @@ fn thumb(app: &mut App, ctx: &egui::Context, item: LibraryItem, area: Rect) -> O
 
 /// Search, sort, and the panel's menu.
 fn toolbar(app: &mut App, ui: &mut egui::Ui) {
-    let search = ui.add(egui::TextEdit::singleline(&mut app.library.filter).hint_text(tr!("Search")).desired_width(ui.available_width()));
+    let search = ui.add(Field::line(&mut app.library.filter).hint_text(tr!("Search")).desired_width(ui.available_width()));
     search.set_name(tr!("Search the Library"));
     ui.horizontal_wrapped(|ui| {
         ui.label(text(Type::Label, tr!("Sort")));
-        egui::ComboBox::from_id_salt("lib_sort")
+        Combo::new("lib_sort")
             .width(crate::theme::fit(ui, 110.0))
             .selected_text(app.library.sort.label())
             .show_ui(ui, |ui| {
                 for s in Sort::ALL {
-                    if ui.selectable_label(app.library.sort == s, s.label()).clicked() {
+                    if ui.choice(app.library.sort == s, s.label()).clicked() {
                         app.library.sort = s;
                     }
                 }
@@ -549,22 +550,22 @@ fn toolbar(app: &mut App, ui: &mut egui::Ui) {
         if crate::timeline::icon_button(ui, tip, None, icon).clicked() {
             app.library.descending = !app.library.descending;
         }
-        let menu = ui.menu_button(tr!("More"), |ui| {
+        let menu = ui.menu(tr!("More"), |ui| {
             let n_unused = app.library.counts(&app.s).1.len();
-            if ui.add_enabled(n_unused > 0, egui::Button::new(tr!("Select Unused Items"))).clicked() {
+            if ui.add_enabled(n_unused > 0, Button::new(tr!("Select Unused Items"))).clicked() {
                 ui.close();
                 select_unused(app);
             }
-            if ui.add_enabled(n_unused > 0, egui::Button::new(tr!("Delete Unused Items…"))).clicked() {
+            if ui.add_enabled(n_unused > 0, Button::new(tr!("Delete Unused Items…"))).clicked() {
                 ui.close();
                 app.request("library.delete_unused", json!({}));
             }
             ui.separator();
-            if ui.button(tr!("Expand All Folders")).clicked() {
+            if ui.press(tr!("Expand All Folders")).clicked() {
                 ui.close();
                 app.library.expanded = app.s.doc.library_tree.folders.iter().map(|f| f.id).collect();
             }
-            if ui.button(tr!("Collapse All Folders")).clicked() {
+            if ui.press(tr!("Collapse All Folders")).clicked() {
                 ui.close();
                 app.library.expanded.clear();
             }
@@ -593,7 +594,7 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
     let mut rename: Option<LibraryEntry> = None;
     let mut dropped: Option<(Vec<LibraryEntry>, Option<FolderId>)> = None;
     let tall = if grid { (ui.available_height() - 4.0).max(200.0) } else { 200.0 };
-    let scroll = egui::ScrollArea::vertical().id_salt("lib").max_height(tall).auto_shrink([false, true]).show(ui, |ui| {
+    let scroll = Area::vertical().id_salt("lib").max_height(tall).auto_shrink([false, true]).show(ui, |ui| {
         // Two cards to a row in the grid.
         let width = ui.available_width();
         let card = vec2((width - 10.0) / 2.0, (width - 10.0) / 2.0 * 0.66 + 24.0);
@@ -630,11 +631,8 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
                 }
             }
             let p = ui.painter();
-            if area.is_none() && (selected || resp.hovered()) {
-                p.rect_filled(r, T.rc(), if selected { T.accent_dim } else { T.hover });
-            }
-            if area.is_none() && selected {
-                p.rect_filled(Rect::from_min_size(r.left_top(), vec2(3.0, r.height())), 0.0, T.accent);
+            if area.is_none() {
+                crate::theme::row_back(p, r, selected, resp.hovered());
             }
             let indent = 6.0 + row.depth as f32 * 14.0;
             let chevron = Rect::from_center_size(pos2(r.left() + indent + 6.0, r.center().y), vec2(12.0, 12.0));
@@ -679,7 +677,7 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
             if editing {
                 let mut commit = None;
                 if let Some((e, buf, focus)) = &mut app.library.renaming {
-                    let edit = ui.put(name_rect.shrink2(vec2(0.0, 3.0)), egui::TextEdit::singleline(buf).font(font(Type::Body)));
+                    let edit = ui.put(name_rect.shrink2(vec2(0.0, 3.0)), Field::line(buf).font(font(Type::Body)));
                     edit.set_name(tr!("Library name"));
                     if *focus {
                         edit.request_focus();
@@ -769,7 +767,7 @@ fn list_ui(app: &mut App, ui: &mut egui::Ui, list: &[Row], unused: &HashSet<Libr
             app.library.keys = true;
         }
         resp.context_menu(|ui| {
-            if ui.button(tr!("New Folder")).clicked() {
+            if ui.press(tr!("New Folder")).clicked() {
                 ui.close();
                 app.library.sel.clear();
                 new_folder(app);
@@ -840,11 +838,11 @@ fn row_menu(app: &mut App, ui: &mut egui::Ui, e: LibraryEntry) {
     if let LibraryEntry::Item(LibraryItem::Symbol(id)) = e
         && !many
     {
-        if ui.button(tr!("Edit Symbol")).clicked() {
+        if ui.press(tr!("Edit Symbol")).clicked() {
             ui.close();
             app.run("symbol.edit", json!({"symbol": id.0}));
         }
-        if ui.button(tr!("Duplicate Symbol")).clicked() {
+        if ui.press(tr!("Duplicate Symbol")).clicked() {
             ui.close();
             if let Some(v) = app.run("library.duplicate", json!({"symbol": id.0}))
                 && let Some(n) = v["symbol"].as_u64()
@@ -858,31 +856,31 @@ fn row_menu(app: &mut App, ui: &mut egui::Ui, e: LibraryEntry) {
     let items = selected_items(app);
     if !items.is_empty() {
         let label = if items.iter().all(|i| matches!(i, LibraryItem::Sound(_))) { tr!("Place on Timeline") } else { tr!("Place on Stage") };
-        if ui.button(label).on_hover_text(tr!("At the centre of the view, on the active layer (Enter; or drag onto the stage)")).clicked() {
+        if ui.press(label).on_hover_text(tr!("At the centre of the view, on the active layer (Enter; or drag onto the stage)")).clicked() {
             ui.close();
             place_items(app, &items, None);
         }
     }
-    if !many && ui.button(tr!("Rename")).clicked() {
+    if !many && ui.press(tr!("Rename")).clicked() {
         ui.close();
         start_rename(app, e);
     }
-    if ui.button(tr!("New Folder")).clicked() {
+    if ui.press(tr!("New Folder")).clicked() {
         ui.close();
         new_folder(app);
     }
     let folders: Vec<(FolderId, String)> =
         app.s.doc.library_tree.folders.iter().map(|f| (f.id, app.s.doc.entry_path(LibraryEntry::Folder(f.id)))).collect();
-    ui.menu_button(tr!("Move to"), |ui| {
+    ui.menu(tr!("Move to"), |ui| {
         let what = app.library.sel.clone();
-        if ui.button(tr!("Library (top level)")).clicked() {
+        if ui.press(tr!("Library (top level)")).clicked() {
             ui.close();
             move_into(app, &what, None);
         }
-        egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+        Area::vertical().max_height(240.0).show(ui, |ui| {
             for (f, path) in &folders {
                 let inside_moved = what.iter().any(|w| matches!(w, LibraryEntry::Folder(m) if app.s.doc.folder_within(*f, *m)));
-                if ui.add_enabled(!inside_moved, egui::Button::new(path.as_str())).clicked() {
+                if ui.add_enabled(!inside_moved, Button::new(path.as_str())).clicked() {
                     ui.close();
                     move_into(app, &what, Some(*f));
                 }
@@ -890,7 +888,7 @@ fn row_menu(app: &mut App, ui: &mut egui::Ui, e: LibraryEntry) {
         });
     });
     ui.separator();
-    if ui.button(tr!("Delete")).clicked() {
+    if ui.press(tr!("Delete")).clicked() {
         ui.close();
         delete_selection(app);
     }
@@ -903,7 +901,7 @@ fn actions_row(app: &mut App, ui: &mut egui::Ui) {
             new_folder(app);
         }
         let can_delete = !app.library.sel.is_empty();
-        let del = ui.add_enabled(can_delete, egui::Button::new(tr!("Delete"))).on_hover_text(tr!("Deletes the selected items and folders (Delete)"));
+        let del = ui.add_enabled(can_delete, Button::new(tr!("Delete"))).on_hover_text(tr!("Deletes the selected items and folders (Delete)"));
         if del.clicked() {
             delete_selection(app);
         }
@@ -916,14 +914,14 @@ fn actions_row(app: &mut App, ui: &mut egui::Ui) {
         }
         if !items.is_empty() && items.iter().all(|i| matches!(i, LibraryItem::Sound(_))) {
             if ui
-                .button(tr!("Place on timeline"))
+                .press(tr!("Place on timeline"))
                 .on_hover_text(tr!("Puts it on the active layer's keyframe at the playhead (Enter, or drag it onto the stage)"))
                 .clicked()
             {
                 place_items(app, &items, None);
             }
         } else if ui
-            .add_enabled(!items.is_empty(), egui::Button::new(tr!("Place on stage")))
+            .add_enabled(!items.is_empty(), Button::new(tr!("Place on stage")))
             .on_hover_text(tr!("Adds it at the centre of the view, on the active layer (Enter, or drag it onto the stage)"))
             .clicked()
         {
@@ -940,12 +938,12 @@ fn properties(app: &mut App, ui: &mut egui::Ui) {
         LibraryItem::Symbol(id) => {
             let Some((kind, linkage)) = app.s.doc.symbol(id).map(|s| (s.kind, s.linkage.clone())) else { return };
             crate::theme::form_row(ui, crate::theme::FORM_LABEL_DOCK, tr!("Type"), |ui| {
-                egui::ComboBox::from_id_salt("lib_symkind")
+                Combo::new("lib_symkind")
                     .width(crate::theme::fit(ui, 150.0))
                     .selected_text(crate::panels::symbol_kind_label(kind))
                     .show_ui(ui, |ui| {
                         for (k, key) in [(SymbolKind::MovieClip, "movie_clip"), (SymbolKind::Button, "button"), (SymbolKind::Graphic, "graphic")] {
-                            if ui.selectable_label(kind == k, crate::panels::symbol_kind_label(k)).clicked() && kind != k {
+                            if ui.choice(kind == k, crate::panels::symbol_kind_label(k)).clicked() && kind != k {
                                 app.run("symbol.set_kind", json!({"symbol": id.0, "kind": key}));
                             }
                         }
@@ -1006,7 +1004,7 @@ fn preview(app: &mut App, ui: &mut egui::Ui) {
         LibraryItem::Sound(id) => {
             waveform(app, ui, inner, id);
             let play = Rect::from_min_size(pos2(r.right() - TARGET - 4.0, r.top() + 4.0), vec2(TARGET, TARGET));
-            let resp = ui.put(play, egui::Button::new("▶").min_size(vec2(TARGET, TARGET)));
+            let resp = ui.put(play, Button::new("▶").min_size(vec2(TARGET, TARGET)));
             a11y::control(ui, &resp, Role::Button, tr!("Play the sound"), None);
             if resp.on_hover_text(tr!("Plays the sound on its own")).clicked()
                 && let Some(dec) = app.s.doc.sound(id).and_then(|x| x.decoded())

@@ -5,6 +5,7 @@
 use crate::a11y::Named;
 use crate::app::App;
 use crate::dock::Workspaces;
+use crate::own::{Button, Controls as _, Field};
 use crate::theme::{T, Type, text};
 
 /// The window's state (view state, not saved).
@@ -48,18 +49,18 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     if let Some((k, typed)) = &mut app.manage_workspaces.renaming
                         && *k == key
                     {
-                        let r = ui.add(egui::TextEdit::singleline(typed).desired_width(200.0)).named(&tr!("New name for “{name}”", name = name));
+                        let r = ui.add(Field::line(typed).desired_width(200.0)).named(&tr!("New name for “{name}”", name = name));
                         if app.manage_workspaces.focus {
                             r.request_focus();
                             app.manage_workspaces.focus = false;
                         }
                         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         let typed = typed.clone();
-                        if ui.button(tr!("Rename")).clicked() || enter {
+                        if ui.press(tr!("Rename")).clicked() || enter {
                             if app.rename_workspace(&key, &typed) {
                                 app.manage_workspaces.renaming = None;
                             }
-                        } else if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        } else if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                             app.manage_workspaces.renaming = None;
                         }
                         return;
@@ -80,7 +81,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                             } else {
                                 tr!("Delete this workspace (asks with a second click)")
                             };
-                            if ui.button(label).on_hover_text(tip).clicked() {
+                            if ui.press(label).on_hover_text(tip).clicked() {
                                 if sure {
                                     app.manage_workspaces.confirm = None;
                                     app.delete_workspace(&key);
@@ -88,17 +89,14 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                                     app.manage_workspaces.confirm = Some(key.clone());
                                 }
                             }
-                            if ui.button(tr!("Rename…")).clicked() {
+                            if ui.press(tr!("Rename…")).clicked() {
                                 app.manage_workspaces.renaming = Some((key.clone(), key.clone()));
                                 app.manage_workspaces.confirm = None;
                                 app.manage_workspaces.focus = true;
                             }
                         }
                         let changed = key == current || app.prefs.workspaces.changed(&key);
-                        if ui
-                            .add_enabled(changed, egui::Button::new(tr!("Reset")))
-                            .on_hover_text(tr!("Back to the workspace as built or saved"))
-                            .clicked()
+                        if ui.add_enabled(changed, Button::new(tr!("Reset"))).on_hover_text(tr!("Back to the workspace as built or saved")).clicked()
                         {
                             if key == current {
                                 app.reset_workspace();

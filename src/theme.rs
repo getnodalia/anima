@@ -7,6 +7,7 @@
 //! blocks, playhead, selection). Corners follow the role of a shape, not one global value:
 //! structure is square, controls are softened slightly, floating surfaces are rounder.
 
+use crate::own::{Button, Controls as _};
 use egui::{Color32, CornerRadius, Shadow, Stroke, Visuals};
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -56,6 +57,8 @@ pub struct Tokens {
     pub span_empty: Color32,
     /// Timeline: frame cells of the active layer.
     pub row_active: Color32,
+    /// Under what is chosen in a list, a tree or a row of choices.
+    pub row_selected: Color32,
     /// Timeline: classic tween span (violet), shape tween span (amber) and motion tween span
     /// (sky blue, also its curves in the Motion Editor).
     pub tween: Color32,
@@ -185,6 +188,7 @@ pub const GRAPHITE: Tokens = Tokens {
     stage_shadow: Color32::from_black_alpha(150),
     span_empty: Color32::from_rgb(0x3a, 0x3d, 0x47),
     row_active: Color32::from_rgb(0x2c, 0x2f, 0x37),
+    row_selected: ndl(ND.control_bg_pressed),
     tween: Color32::from_rgb(0x8a, 0x5c, 0xff),
     tween_shape: Color32::from_rgb(0xf2, 0xa1, 0x3b),
     tween_motion: Color32::from_rgb(0x4c, 0xb8, 0xf5),
@@ -246,6 +250,7 @@ pub const HIGH_CONTRAST: Tokens = Tokens {
     stage_shadow: Color32::from_black_alpha(200),
     span_empty: Color32::from_rgb(0x26, 0x26, 0x26),
     row_active: Color32::from_rgb(0x1f, 0x1a, 0x00),
+    row_selected: Color32::from_rgb(0x4d, 0x3d, 0x00),
     tween: Color32::from_rgb(0xb3, 0x99, 0xff),
     tween_shape: Color32::from_rgb(0xff, 0xb8, 0x5c),
     tween_motion: Color32::from_rgb(0x6b, 0xd0, 0xff),
@@ -314,6 +319,7 @@ pub const LIGHT: Tokens = Tokens {
     stage_shadow: Color32::from_black_alpha(34),
     span_empty: rgb(0xdbdbe2),
     row_active: rgb(0xf0f0f5),
+    row_selected: ndl(NL.control_bg_pressed),
     tween: rgb(0x8f6cf5),
     tween_shape: rgb(0xb97a12),
     tween_motion: rgb(0x2e8fcf),
@@ -467,7 +473,7 @@ pub fn apply_palette(ctx: &egui::Context, palette: Palette) {
     v.text_edit_bg_color = Some(t.field);
     v.faint_bg_color = t.panel_alt;
     v.override_text_color = Some(t.text);
-    v.selection.bg_fill = t.accent_dim;
+    v.selection.bg_fill = t.row_selected;
     v.selection.stroke = Stroke::new(2.0, t.accent);
     v.hyperlink_color = t.accent_text;
     v.window_stroke = Stroke::new(1.0, t.border);
@@ -536,6 +542,7 @@ pub fn apply_palette(ctx: &egui::Context, palette: Palette) {
         s.text_styles.insert(TextStyle::Heading, font(Type::Title));
         s.text_styles.insert(TextStyle::Monospace, font(Type::Data));
     });
+    crate::own::dress(ctx);
 }
 
 mod nodalia_fonts {
@@ -745,22 +752,49 @@ pub fn text(t: Type, s: impl Into<String>) -> egui::RichText {
 
 /// Buttons have no resting border, but a checkbox or radio button without one would vanish
 /// when off. These give selection controls their own visible edge.
+///
+/// Not in a `scope`: one takes what is left of its row, and in a wrapped row the words would break
+/// there letter by letter in place of going to the next.
 fn with_control_edges<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    ui.scope(|ui| {
-        let w = &mut ui.visuals_mut().widgets;
-        w.inactive.bg_stroke = Stroke::new(1.0, T.control_edge);
-        w.hovered.bg_stroke = Stroke::new(1.0, T.text_dim);
-        add(ui)
-    })
-    .inner
+    let before = ui.style().clone();
+    let w = &mut ui.visuals_mut().widgets;
+    w.inactive.bg_stroke = Stroke::new(1.0, T.control_edge);
+    w.hovered.bg_stroke = Stroke::new(1.0, T.text_dim);
+    let out = add(ui);
+    ui.set_style(before);
+    out
 }
 
 pub fn checkbox(ui: &mut egui::Ui, on: &mut bool, label: impl Into<egui::WidgetText>) -> egui::Response {
-    with_control_edges(ui, |ui| ui.checkbox(on, label))
+    with_control_edges(ui, |ui| ui.check(on, label))
 }
 
 pub fn radio_value<V: PartialEq>(ui: &mut egui::Ui, current: &mut V, value: V, label: impl Into<egui::WidgetText>) -> egui::Response {
-    with_control_edges(ui, |ui| ui.radio_value(current, value, label))
+    with_control_edges(ui, |ui| ui.mark_value(current, value, label))
+}
+
+pub fn radio(ui: &mut egui::Ui, on: bool, label: impl Into<egui::WidgetText>) -> egui::Response {
+    with_control_edges(ui, |ui| ui.mark(on, label))
+}
+
+/// What is under the row `at` of a list: nothing at rest, a shade under the pointer, and another
+/// under the chosen one, which also has a bar at its start where the shades alone are too close
+/// (high contrast).
+pub fn row_back(p: &egui::Painter, at: egui::Rect, chosen: bool, hovered: bool) {
+    if chosen || hovered {
+        p.rect_filled(at, T.rc(), if chosen { T.row_selected } else { T.hover });
+    }
+    if chosen && T.control_outline {
+        p.rect_filled(egui::Rect::from_min_size(at.left_top(), egui::vec2(3.0, at.height())), 0.0, T.accent);
+    }
+}
+
+/// One line of `words` in the middle of `at`, from its start: what does not fit ends in an ellipsis.
+pub fn line(ui: &egui::Ui, at: egui::Rect, words: &str, t: Type) {
+    let mut job = egui::text::LayoutJob::simple_singleline(words.to_owned(), font(t), color(t));
+    job.wrap = egui::text::TextWrapping::truncate_at_width(at.width().max(0.0));
+    let galley = ui.painter().layout_job(job);
+    ui.painter().galley(egui::pos2(at.left(), at.center().y - galley.size().y / 2.0), galley, color(t));
 }
 
 /// The narrowest a field or list shrinks to in a narrow panel (ADR 0087).
@@ -835,10 +869,8 @@ pub enum Section {
 
 /// A filter pill: filled a shade brighter while it is the chosen one.
 pub fn pill(ui: &mut egui::Ui, label: &str, on: bool) -> egui::Response {
-    let button = egui::Button::new(text(Type::Body, label))
-        .truncate()
-        .fill(if on { T.active } else { T.field })
-        .corner_radius(egui::CornerRadius::same(PILL_RADIUS));
+    let (fill, ink) = if on { (T.active, T.on_active) } else { (T.field, T.text) };
+    let button = Button::new(text(Type::Body, label).color(ink)).fill(fill).corner_radius(f32::from(PILL_RADIUS));
     ui.add(button)
 }
 
@@ -1088,6 +1120,30 @@ pub fn dialog_header(ui: &mut egui::Ui, title: Option<&str>) -> bool {
 
 #[cfg(test)]
 mod georgian_face_tests {
+    /// A wrapped row takes the next line for a check box that does not fit, rather than breaking its
+    /// words letter by letter at the end of the first.
+    #[test]
+    fn a_check_box_that_does_not_fit_in_its_row_goes_to_the_next_whole() {
+        let ctx = egui::Context::default();
+        let mut rects = Vec::new();
+        for _ in 0..2 {
+            rects.clear();
+            ctx.run_ui(egui::RawInput::default(), |ui| {
+                ui.set_max_width(260.0);
+                ui.horizontal_wrapped(|ui| {
+                    let mut on = false;
+                    for words in ["Names of the layers", "Scripts of the frames"] {
+                        rects.push(super::checkbox(ui, &mut on, words).rect);
+                    }
+                });
+            })
+            .textures_delta
+            .clear();
+        }
+        assert!(rects[1].top() >= rects[0].bottom(), "{rects:?}");
+        assert!((rects[1].height() - rects[0].height()).abs() < 1.0, "{rects:?}");
+    }
+
     #[test]
     fn the_interface_typeface_is_arco_in_every_build() {
         // Arco comes from nodalia-arco, so a build without the fonts input still has it.

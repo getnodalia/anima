@@ -9,6 +9,7 @@
 use crate::a11y::{self, Named};
 use crate::app::App;
 use crate::icons::{self, Icon};
+use crate::own::{Area, Controls as _, Field};
 use crate::theme::{T, TARGET, Type, color, font, text};
 use anima_engine::StateId;
 use anima_engine::doc::{LayerKind, SymbolKind};
@@ -179,7 +180,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         let menu_w_id = ui.scope_id().with("explorer_show_w");
         let menu_w = ui.data(|d| d.get_temp::<f32>(menu_w_id)).unwrap_or(72.0) + ui.spacing().item_spacing.x;
         let search = ui.add(
-            egui::TextEdit::singleline(&mut app.explorer.filter)
+            Field::line(&mut app.explorer.filter)
                 .hint_text(tr!("Search"))
                 .desired_width((ui.available_width() - menu_w).max(crate::theme::MIN_FIELD)),
         );
@@ -187,7 +188,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         if search.changed() {
             app.explorer.changed();
         }
-        let menu = ui.menu_button(tr!("Show"), |ui| {
+        let menu = ui.menu(tr!("Show"), |ui| {
             let mut changed = false;
             let s = &mut app.explorer.show.0;
             for (on, label, tip) in [
@@ -197,14 +198,17 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                 (&mut s.media, tr!("Sounds and bitmaps"), tr!("Sounds on keyframes, and bitmaps")),
                 (&mut s.frames, tr!("Layers and frames"), tr!("Off: what is on them, straight under the scene")),
             ] {
-                changed |= ui.checkbox(on, label).on_hover_text(tip).changed();
+                changed |= crate::theme::checkbox(ui, on, label).on_hover_text(tip).changed();
             }
             ui.separator();
-            changed |= ui.radio_value(&mut app.explorer.this_scene, false, tr!("All scenes")).changed();
-            changed |= ui.radio_value(&mut app.explorer.this_scene, true, tr!("This scene")).changed();
+            changed |= crate::theme::radio_value(ui, &mut app.explorer.this_scene, false, tr!("All scenes")).changed();
+            changed |= crate::theme::radio_value(ui, &mut app.explorer.this_scene, true, tr!("This scene")).changed();
             ui.separator();
             let mut defs = !app.explorer.hide_definitions;
-            if ui.checkbox(&mut defs, tr!("Symbol definitions")).on_hover_text(tr!("Every symbol in the Library, with what is inside it")).changed() {
+            if crate::theme::checkbox(ui, &mut defs, tr!("Symbol definitions"))
+                .on_hover_text(tr!("Every symbol in the Library, with what is inside it"))
+                .changed()
+            {
                 app.explorer.hide_definitions = !defs;
                 changed = true;
             }
@@ -242,63 +246,53 @@ fn list(app: &mut App, ui: &mut egui::Ui, t: &Tree) {
     let mut toggle: Option<String> = None;
     let mut select: Option<String> = None;
     let mut go: Option<usize> = None;
-    let room = (ui.available_height() - 8.0).clamp(140.0, 320.0);
+    let room = (ui.available_height() - 8.0).max(140.0);
     let filtering = !app.explorer.filter.trim().is_empty();
-    egui::ScrollArea::vertical().id_salt("explorer_rows").max_height(room).auto_shrink([false, true]).show_rows(
-        ui,
-        TARGET,
-        t.rows.len(),
-        |ui, range| {
-            for i in range {
-                let Some(r) = t.rows.get(i) else { continue };
-                let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TARGET), Sense::click());
-                let on = app.explorer.selected.as_deref() == Some(r.key.as_str());
-                let p = ui.painter();
-                if on || resp.hovered() {
-                    p.rect_filled(rect, T.rc(), if on { T.accent_dim } else { T.hover });
-                }
-                if on {
-                    p.rect_filled(Rect::from_min_size(rect.left_top(), vec2(3.0, rect.height())), 0.0, T.accent);
-                }
-                let indent = 6.0 + r.depth.min(24) as f32 * 14.0;
-                let chevron = Rect::from_center_size(pos2(rect.left() + indent + 6.0, rect.center().y), vec2(12.0, 12.0));
-                let icon = Rect::from_center_size(pos2(rect.left() + indent + 22.0, rect.center().y), vec2(14.0, 14.0));
-                if r.children && !filtering {
-                    icons::paint(p, chevron, if r.open { Icon::ChevronDown } else { Icon::ChevronRight }, T.icon);
-                }
-                marker(p, icon, r.kind, color(Type::Body));
-                let label = row_text(r);
-                let name_rect = Rect::from_min_max(pos2(icon.right() + 8.0, rect.top()), rect.max);
-                let g = p.layout_no_wrap(label.clone(), font(Type::Body), color(Type::Body));
-                p.with_clip_rect(name_rect.intersect(ui.clip_rect())).galley(
-                    pos2(name_rect.left(), rect.center().y - g.rect.height() / 2.0),
-                    g,
-                    color(Type::Body),
-                );
-                let kind = crate::i18n::t(kind_name(r.kind));
-                let name = match (r.children && !filtering, r.open) {
-                    (true, true) => tr!("{kind}: {row}, open", kind = kind, row = label),
-                    (true, false) => tr!("{kind}: {row}, closed", kind = kind, row = label),
-                    _ => tr!("{kind}: {row}", kind = kind, row = label),
-                };
-                a11y::control(ui, &resp, Role::Button, &name, Some(on));
-                let resp = resp.on_hover_text(tr!("{row}\nDouble-click to go there", row = name));
-                if resp.clicked() {
-                    let on_chevron = ui.input(|inp| inp.pointer.interact_pos()).is_some_and(|q| q.x < icon.left());
-                    if on_chevron && r.children && !filtering {
-                        toggle = Some(r.key.clone());
-                    }
-                    select = Some(r.key.clone());
-                }
-                if resp.double_clicked() {
-                    go = Some(i);
-                }
-                if resp.has_focus() && ui.input(|inp| inp.key_pressed(Key::Enter)) {
-                    go = Some(i);
-                }
+    Area::vertical().id_salt("explorer_rows").max_height(room).auto_shrink([false, true]).rows(ui, TARGET, t.rows.len(), |ui, range| {
+        for i in range {
+            let Some(r) = t.rows.get(i) else { continue };
+            let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TARGET), Sense::click());
+            let on = app.explorer.selected.as_deref() == Some(r.key.as_str());
+            let p = ui.painter();
+            crate::theme::row_back(p, rect, on, resp.hovered());
+            let indent = 6.0 + r.depth.min(24) as f32 * 14.0;
+            let chevron = Rect::from_center_size(pos2(rect.left() + indent + 6.0, rect.center().y), vec2(12.0, 12.0));
+            let icon = Rect::from_center_size(pos2(rect.left() + indent + 22.0, rect.center().y), vec2(14.0, 14.0));
+            if r.children && !filtering {
+                icons::paint(p, chevron, if r.open { Icon::ChevronDown } else { Icon::ChevronRight }, T.icon);
             }
-        },
-    );
+            marker(p, icon, r.kind, color(Type::Body));
+            let label = row_text(r);
+            let name_rect = Rect::from_min_max(pos2(icon.right() + 8.0, rect.top()), rect.max);
+            let g = p.layout_no_wrap(label.clone(), font(Type::Body), color(Type::Body));
+            p.with_clip_rect(name_rect.intersect(ui.clip_rect())).galley(
+                pos2(name_rect.left(), rect.center().y - g.rect.height() / 2.0),
+                g,
+                color(Type::Body),
+            );
+            let kind = crate::i18n::t(kind_name(r.kind));
+            let name = match (r.children && !filtering, r.open) {
+                (true, true) => tr!("{kind}: {row}, open", kind = kind, row = label),
+                (true, false) => tr!("{kind}: {row}, closed", kind = kind, row = label),
+                _ => tr!("{kind}: {row}", kind = kind, row = label),
+            };
+            a11y::control(ui, &resp, Role::Button, &name, Some(on));
+            let resp = resp.on_hover_text(tr!("{row}\nDouble-click to go there", row = name));
+            if resp.clicked() {
+                let on_chevron = ui.input(|inp| inp.pointer.interact_pos()).is_some_and(|q| q.x < icon.left());
+                if on_chevron && r.children && !filtering {
+                    toggle = Some(r.key.clone());
+                }
+                select = Some(r.key.clone());
+            }
+            if resp.double_clicked() {
+                go = Some(i);
+            }
+            if resp.has_focus() && ui.input(|inp| inp.key_pressed(Key::Enter)) {
+                go = Some(i);
+            }
+        }
+    });
     if let Some(k) = select {
         app.explorer.selected = Some(k);
     }

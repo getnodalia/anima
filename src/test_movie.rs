@@ -26,6 +26,7 @@
 
 use crate::app::App;
 use crate::icons::Icon;
+use crate::own::{Area, Button};
 use crate::theme::{T, Type, text};
 use anima_engine::doc::audio::Voice;
 use anima_engine::doc::player::Event;
@@ -291,13 +292,13 @@ pub fn output_panel(app: &mut App, ui: &mut egui::Ui) {
         let n = lines.len();
         ui.label(text(Type::Data, format!("{n}")).color(T.text_faint)).on_hover_text(tr!("Lines written"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tr!("Clear"))).clicked() {
+            if ui.add_enabled(n > 0, Button::new(tr!("Clear"))).clicked() {
                 lines.clear();
             }
         });
     });
     egui::Frame::NONE.fill(T.field).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
-        egui::ScrollArea::vertical().id_salt("output_panel").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
+        Area::vertical().id_salt("output_panel").auto_shrink([false, false]).follows().show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             if lines.is_empty() {
                 let hint = if key.is_empty() {
@@ -498,7 +499,7 @@ fn body(
             ui.label(text(Type::Caption, keys).color(T.text_dim));
         }
         ui.add_space(8.0);
-        ui.checkbox(&mut tm.hit_areas, tr!("Show hit areas"))
+        crate::theme::checkbox(ui, &mut tm.hit_areas, tr!("Show hit areas"))
             .on_hover_text(tr!("Draw where each button answers the pointer (its Hit frame) over the movie"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // i18n-exempt: numbers and units (data)
@@ -687,27 +688,24 @@ fn body(
             ui.label(text(Type::Caption, what).color(T.error)).on_hover_text(tr!("Kept with the document, but outside the ActionScript 3.0 subset Ánima runs (or on a timeline that doesn't run scripts). The first Output lines say why; the Actions panel shows each problem in place."));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add_enabled(n > 0, egui::Button::new(tr!("Clear"))).clicked() {
+            if ui.add_enabled(n > 0, Button::new(tr!("Clear"))).clicked() {
                 tm.movie.output.clear();
             }
         });
     });
     egui::Frame::NONE.fill(T.field).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
-        egui::ScrollArea::vertical().id_salt("test_movie_output").max_height(output_h).auto_shrink([false, false]).stick_to_bottom(true).show(
-            ui,
-            |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                if tm.movie.output.is_empty() {
-                    ui.label(text(Type::Caption, tr!("Trace actions, frame-script logs and anything that couldn't run appear here.")));
-                }
-                for (tick, line) in &tm.movie.output {
-                    ui.horizontal(|ui| {
-                        ui.label(text(Type::DataSmall, format!("{tick:>5}")).color(T.text_faint));
-                        ui.label(text(Type::Data, line.as_str()));
-                    });
-                }
-            },
-        );
+        Area::vertical().id_salt("test_movie_output").max_height(output_h).auto_shrink([false, false]).follows().show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            if tm.movie.output.is_empty() {
+                ui.label(text(Type::Caption, tr!("Trace actions, frame-script logs and anything that couldn't run appear here.")));
+            }
+            for (tick, line) in &tm.movie.output {
+                ui.horizontal(|ui| {
+                    ui.label(text(Type::DataSmall, format!("{tick:>5}")).color(T.text_faint));
+                    ui.label(text(Type::Data, line.as_str()));
+                });
+            }
+        });
     });
     restart
 }

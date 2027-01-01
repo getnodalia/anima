@@ -14,6 +14,7 @@
 //! The test at the bottom runs the whole interface headless with AccessKit on and fails on any
 //! interactive node without a name or role.
 
+use crate::own::{Capsule, Number};
 use egui::{Id, Rect, Response, Role, Stroke, StrokeKind, WidgetInfo};
 
 /// Names a control for assistive technology, for controls whose text is a value or nothing.
@@ -118,9 +119,35 @@ pub struct SliderLook {
     pub height: Option<f32>,
 }
 
-/// A slider and its number field, both named. (egui's own number field beside a slider is
-/// anonymous unless the slider shows a text label, which our form rows already have on the
-/// left.) Returns both as one response: `changed`, `drag_stopped` and the rest cover either.
+/// The height of a slider in a form row.
+const SLIDER_H: f32 = 22.0;
+
+/// A capsule to slide, as wide as the style's `slider_width`, without a number beside it.
+pub fn bar<N: egui::emath::Numeric>(ui: &mut egui::Ui, value: &mut N, range: std::ops::RangeInclusive<N>, name: &str, look: SliderLook) -> Response {
+    let (lo, hi, was) = (range.start().to_f64(), range.end().to_f64(), value.to_f64());
+    let logarithmic = look.logarithmic && lo > 0.0;
+    let along = |v: f64| if logarithmic { v.max(f64::MIN_POSITIVE).ln() } else { v };
+    let height = look.height.unwrap_or(SLIDER_H);
+    let (id, rect) = ui.allocate_space(egui::vec2(ui.spacing().slider_width.max(2.0 * height), height));
+    let shown = Capsule::new(name, along(was), (along(lo), along(hi))).show(ui, id.with("bar"), rect, crate::own::look());
+    let mut response = shown.response;
+    if let Some(change) = shown.change {
+        let raw = if logarithmic { change.value.exp() } else { change.value };
+        let stepped = match look.step {
+            Some(step) if step > 0.0 => (raw / step).round() * step,
+            _ => raw,
+        };
+        let now = N::from_f64(stepped.clamp(lo.min(hi), hi.max(lo)));
+        if now.to_f64() != was {
+            *value = now;
+            response.mark_changed();
+        }
+    }
+    response
+}
+
+/// A slider and its number field, both named. Returns both as one response: `changed`,
+/// `drag_stopped` and the rest cover either.
 pub fn slider<N: egui::emath::Numeric>(
     ui: &mut egui::Ui,
     value: &mut N,
@@ -128,17 +155,10 @@ pub fn slider<N: egui::emath::Numeric>(
     name: &str,
     look: SliderLook,
 ) -> Response {
-    let mut s = nodalia_theme::slider::Slider::new(&mut *value, range.clone()).show_value(false).logarithmic(look.logarithmic);
-    if let Some(h) = look.height {
-        s = s.height(h);
-    }
-    if let Some(step) = look.step {
-        s = s.step_by(step);
-    }
-    let bar = ui.add(s).named(name);
+    let bar = bar(ui, value, range.clone(), name, look);
     let (lo, hi) = (range.start().to_f64(), range.end().to_f64());
     let speed = look.step.unwrap_or(((hi - lo) / 200.0).abs().max(f64::EPSILON));
-    let mut field = egui::DragValue::new(value).range(range).suffix(look.suffix).speed(speed);
+    let mut field = Number::new(value).range(range).suffix(look.suffix).speed(speed);
     if let Some(d) = look.max_decimals {
         field = field.max_decimals(d);
     }

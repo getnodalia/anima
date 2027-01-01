@@ -1,6 +1,7 @@
 //! Release checks and verified in-place updates through Nodalia's shared updater, `nodalia-update`:
 //! it finds Ánima's own releases, checks each package's SHA-256, and replaces the AppImage or
 //! `Anima.app`, or installs the MSI on Windows. Other installs are pointed at the release page.
+use crate::own::Button;
 use nodalia_update::{App, Check, Failure, Release};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -196,13 +197,13 @@ impl Updates {
                             install = ui
                                 .add_enabled(
                                     safe_to_install && self.installable && self.worker.is_none() && !self.restart,
-                                    egui::Button::new(tr!("Update and restart")),
+                                    Button::new(tr!("Update and restart")),
                                 )
                                 .clicked();
                         } else {
                             ui.hyperlink_to(tr!("Releases"), releases_url());
                         }
-                        again = ui.add_enabled(self.worker.is_none() && !self.installing, egui::Button::new(tr!("Check again"))).clicked();
+                        again = ui.add_enabled(self.worker.is_none() && !self.installing, Button::new(tr!("Check again"))).clicked();
                     });
                 });
             self.open = open || self.installing;

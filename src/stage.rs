@@ -8,6 +8,7 @@
 
 use crate::a11y::Named;
 use crate::app::{App, Drag, Tool, XfKind};
+use crate::own::Controls as _;
 use crate::prefs::RenderMode;
 use crate::theme::{T, to_color32};
 use anima_engine::cmds_raw::Grab;
@@ -1001,12 +1002,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 crate::menus::cmd_item(app, ui, id);
             }
             ui.separator();
-            ui.menu_button(tr!("Transform"), |ui| {
+            ui.menu(tr!("Transform"), |ui| {
                 for id in ["modify.rotate_cw", "modify.rotate_ccw", "modify.flip_h", "modify.flip_v"] {
                     crate::menus::cmd_item(app, ui, id);
                 }
             });
-            ui.menu_button(tr!("Align"), |ui| {
+            ui.menu(tr!("Align"), |ui| {
                 for id in [
                     "align.left",
                     "align.hcenter",
@@ -1025,12 +1026,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 crate::menus::cmd_item(app, ui, id);
             }
             // Modify › Combine Objects (ADR 0073), as in Animate's menu.
-            ui.menu_button(tr!("Combine Objects"), |ui| {
+            ui.menu(tr!("Combine Objects"), |ui| {
                 for id in ["modify.union", "modify.intersect", "modify.punch", "modify.crop"] {
                     crate::menus::cmd_item(app, ui, id);
                 }
             });
-            ui.menu_button(tr!("Arrange"), |ui| {
+            ui.menu(tr!("Arrange"), |ui| {
                 for id in ["arrange.bring_to_front", "arrange.send_to_back"] {
                     crate::menus::cmd_item(app, ui, id);
                 }

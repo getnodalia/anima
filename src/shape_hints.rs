@@ -6,6 +6,7 @@
 //! live); right-click it to remove it.
 
 use crate::app::App;
+use crate::own::Controls as _;
 use crate::theme::{T, Type, font};
 use anima_engine::doc::{HintSide, hint_letter, placed_on};
 use anima_engine::geom::Vec2;
@@ -68,7 +69,7 @@ pub fn draw(painter: &Painter, markers: &[Marker], to_screen: impl Fn(Vec2) -> P
 /// The right-click menu over a marker; false when the click wasn't on one.
 pub fn menu(app: &mut App, ui: &mut egui::Ui) -> bool {
     let Some(i) = app.hint_menu else { return false };
-    if ui.button(tr!("Remove Hint {letter}", letter = hint_letter(i))).clicked() {
+    if ui.press(tr!("Remove Hint {letter}", letter = hint_letter(i))).clicked() {
         if app.run("tween.remove_hint", json!({"hint": i})).is_some() {
             app.status_ok(tr!("Removed shape hint {letter}. {undo} to undo.", letter = hint_letter(i), undo = app.undo_key()));
         }
