@@ -4,6 +4,10 @@ Category: Creator suite app (2D animation).
 Status: on the full Nodalia Design Language (Creator suite) as of 2026-11-15. Evidence: the
 pull request that moves the interface to NDL (light and dark screenshots there).
 
+## Account preferences
+
+Optional desktop sign-in opens the account page on the selected server. File transfers use the browser or a synced folder. No live co-editing is added.
+
 ## Current state
 
 PNG exports convert each premultiplied pixel into the scanline workspace in Foundation. Straight bitmap samples are borrowed directly. JPEG imports retain the decoded pixels alongside the new PNG. Foundation decodes upright static PNGs directly into the cached RGBA8 buffer, including interlaced and deep source images. EXIF rotation, animation and ambiguous metadata retain the compatibility reader. Saved PNG bytes remain untouched.
