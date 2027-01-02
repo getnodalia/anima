@@ -11,6 +11,7 @@ use crate::a11y;
 use crate::app::App;
 use crate::dock::{Float, Layout, Panel};
 use crate::dock_ui::{Act, Drag, Drawn, MENU_W, Over, Where, apply, end_drag, menu_button, panel_body, region, tab_row};
+use crate::own::Controls as _;
 use crate::theme::T;
 use egui::{Id, Rect, Role, Sense, pos2, vec2};
 
@@ -67,7 +68,7 @@ fn strip(app: &mut App, ui: &mut egui::Ui, f: &Float, layout: &Layout, anchor: b
         } else {
             tr!("Put the panel back in the dock it came from")
         };
-        if ui.button(tr!("Dock")).on_hover_text(tip).clicked() {
+        if ui.press(tr!("Dock")).on_hover_text(tip).clicked() {
             acts.push(match (f.tabs.len(), shown) {
                 (1, Some(p)) => Act::DockBack(p),
                 _ => Act::DockBackWindow(f.id),

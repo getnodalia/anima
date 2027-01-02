@@ -2,6 +2,7 @@
 //! `Session::execute`, so everything here is also reachable headless.
 
 use crate::a11y::Named;
+use crate::own::{Button, Controls as _, Field};
 use crate::theme::{self, T};
 use crate::{autosave, dialogs, keymap, menus, motion_editor, panels, pathtools, platform, prefs, stage, timeline};
 use anima_engine::{Session, commands};
@@ -4477,7 +4478,7 @@ impl App {
                     cancel = true;
                 }
                 ui.set_min_width(360.0);
-                let r = ui.add(egui::TextEdit::singleline(&mut p.text).desired_width(f32::INFINITY)).named(title);
+                let r = ui.add(Field::line(&mut p.text).desired_width(f32::INFINITY)).named(title);
                 if p.focus {
                     // What the prompt offers (a name to change) is selected: typing replaces it.
                     crate::theme::focus_selected(ui, &r, &p.text);
@@ -4487,10 +4488,10 @@ impl App {
                     submit = true;
                 }
                 ui.horizontal(|ui| {
-                    if ui.button(tr!("OK")).clicked() {
+                    if ui.press(tr!("OK")).clicked() {
                         submit = true;
                     }
-                    if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                         cancel = true;
                     }
                 });
@@ -4596,7 +4597,7 @@ impl App {
                     for (label, path) in &entries {
                         ui.label(theme::text(theme::Type::Body, *label).strong());
                         ui.label(theme::text(theme::Type::Path, path.display().to_string()).color(if path.exists() { T.text } else { T.text_faint }));
-                        if ui.add_enabled(path.exists(), egui::Button::new(tr!("Open"))).named(&tr!("Open {label}", label = label)).clicked() {
+                        if ui.add_enabled(path.exists(), Button::new(tr!("Open"))).named(&tr!("Open {label}", label = label)).clicked() {
                             opened = Some(open_in_system(path));
                         }
                         ui.end_row();
@@ -4780,6 +4781,8 @@ impl eframe::App for App {
         }
         // Stage work on the window's device is submitted only while this frame runs (ADR 0105).
         let _in_frame = crate::gpu_stage::in_frame(ui.ctx());
+        // Each frame: their words follow the interface language.
+        crate::own::dress(ui.ctx());
         self.frame(ui);
         // A few frames drawn: the window started (#207).
         crate::startup::frame();

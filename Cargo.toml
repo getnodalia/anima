@@ -6,7 +6,7 @@ default-members = [".", "crates/*"]
 [workspace.package]
 # 0.1.0 is the early alpha (release stage in src/app.rs, RELEASE_STAGE); see CHANGELOG.md
 # and docs/release.md.
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 # An application, not a library: not published to crates.io.
@@ -18,7 +18,7 @@ rust-version = "1.95"
 nodalia-atomic = { git = "https://github.com/getnodalia/foundation", rev = "f4988fbaea19a2e9d1e0fe98a61f7aec0aa92b51", version = "=1.0.0" }
 nodalia-region = { git = "https://github.com/getnodalia/nodalia-design", rev = "52cb30424ba9668129deaf54a210c6ba4ea83802" }
 nodalia-video = { git = "https://github.com/getnodalia/foundation", rev = "92714f3ab1a4e765c7cdf681c6ec63956f26f653", default-features = false, features = ["screen-video"] }
-nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "d6ba152de9691955180f2938502ddbd010ef45ea" }
+nodalia-palette = { git = "https://github.com/getnodalia/foundation", rev = "ef499ef47a16a1e64ef6131aa0b20021046b9166", version = "=1.0.0" }
 nodalia-lottie = { git = "https://github.com/getnodalia/foundation", rev = "1f892d8467ccdd6ca42be6906aa5cfc7f477248c" }
 anima-geom = { path = "crates/geom" }
 anima-doc = { path = "crates/doc" }
@@ -32,7 +32,7 @@ anima-plugins = { path = "crates/plugins" }
 anima-audio = { path = "crates/audio" }
 anima-gpu = { path = "crates/gpu" }
 anima-guide = { path = "crates/guide" }
-nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13" }
+nodalia-anima-format = { git = "https://github.com/getnodalia/foundation", rev = "ef499ef47a16a1e64ef6131aa0b20021046b9166", version = "=1.0.0" }
 nodalia-base64 = { git = "https://github.com/getnodalia/foundation", rev = "bc35b75cd241775d17b2132714d3c434517b5b5e", version = "=1.0.0" }
 nodalia-raster = { git = "https://github.com/getnodalia/foundation", rev = "bc35b75cd241775d17b2132714d3c434517b5b5e", version = "=1.0.0" }
 nodalia-html = { version = "0.1.0", git = "https://github.com/getnodalia/foundation", rev = "7d584fd1c6d974f2728edf467a9582f923c1cf13", default-features = false }
@@ -124,8 +124,10 @@ web-time.workspace = true
 # The system's interface language, for the default language (ADR 0040; MIT OR Apache-2.0).
 sys-locale = "0.3"
 # The Nodalia Design Language (MIT): palette, creator-suite parts, icons and window controls.
+# Nodui's own controls, on its core (MIT OR Apache-2.0).
+nodui-controls = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
 nodalia-arco = { git = "https://github.com/getnodalia/nodalia-design", rev = "9b0cbafc101ee15a931d1e24282c58ba44459e0b" }
-nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "011120c7b1f10d776bd5383918013b0120861979", features = ["creator"] }
+nodalia-theme = { git = "https://github.com/getnodalia/nodalia-design", rev = "7ee2c9f8a3020ea92adedbc5bd4e93fc3e299b03", features = ["creator"] }
 nodalia-app-icon = { git = "https://github.com/getnodalia/nodalia-design", version = "0.1.0-alpha.1", rev = "39bd314b7a2cb09b6634251e7f200e9ddbad7ec3", features = ["egui"] }
 # Windows' caption buttons in Ánima's own header. Every target: the title bar reads its width and whether it is wanted.
 nodalia-caption = { git = "https://github.com/getnodalia/nodalia-design", rev = "e862fd8e6151bde3903a45d0f659fd0087652011" }
@@ -137,7 +139,7 @@ anima-guide.workspace = true
 # headless MCP server, so live and headless never drift.
 anima-cli = { path = "crates/cli" }
 # The AI assistant's chat, providers and MCP door, shared by the Nodalia apps (MIT OR Apache-2.0).
-nodalia-assistant = { git = "https://github.com/getnodalia/nodalia-design", rev = "011120c7b1f10d776bd5383918013b0120861979", features = ["egui"] }
+nodalia-assistant = { git = "https://github.com/getnodalia/nodalia-design", rev = "7ee2c9f8a3020ea92adedbc5bd4e93fc3e299b03", features = ["egui"] }
 # Release checks and in-place updates, shared by the Nodalia apps (MIT). Without its egui windows:
 # Ánima draws its own with the egui it already uses.
 nodalia-update = { git = "https://github.com/getnodalia/nodalia-design", rev = "ab812bf438e0b089d6bf0ef39e7925a4dc9f7b00" }
@@ -237,13 +239,13 @@ opt-level = 3
 
 # The interface engine is NodUI (https://github.com/getnodalia/nodui, 0.4.0), winit included.
 [patch.crates-io]
-ecolor = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-emath = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-epaint = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-epaint_default_fonts = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-egui = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-egui-winit = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-egui-wgpu = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-egui_glow = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-eframe = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
-winit = { git = "https://github.com/getnodalia/nodui", rev = "7977e172083c01a21dbc197ca9d4ef01fef43efb" }
+ecolor = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+emath = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+epaint = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+epaint_default_fonts = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+egui = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+egui-winit = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+egui-wgpu = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+egui_glow = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+eframe = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }
+winit = { git = "https://github.com/getnodalia/nodui", rev = "b8cf7d6b2e92b1043f877ab0b28077d8cf7990ae" }

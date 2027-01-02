@@ -22,6 +22,7 @@
 //! session gesture). Only the anchor selection and the drag in progress live here.
 
 use crate::app::{App, Drag, Tool};
+use crate::own::{Button, Controls as _};
 use crate::pathtools::Xf;
 use crate::theme::{T, Type, font};
 use anima_engine::doc::{ElementId, Pin, Props};
@@ -446,11 +447,11 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) -> bool {
     if anchors.is_empty() {
         return false;
     }
-    if ui.button(tr!("Make Smooth")).clicked() {
+    if ui.press(tr!("Make Smooth")).clicked() {
         convert_selected(app, true);
         ui.close();
     }
-    if ui.button(tr!("Make Corner")).clicked() {
+    if ui.press(tr!("Make Corner")).clicked() {
         convert_selected(app, false);
         ui.close();
     }
@@ -460,12 +461,12 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) -> bool {
         let frame = shown.start + shown.offset + 1;
         match shown.pin(a) {
             Some(p) if shown.is_end(a) => {
-                ui.add_enabled(false, egui::Button::new(tr!("Pinned to Frame {frame}", frame = shown.start + p.frame + 1)))
+                ui.add_enabled(false, Button::new(tr!("Pinned to Frame {frame}", frame = shown.start + p.frame + 1)))
                     .on_disabled_hover_text(tr!("The ends of a motion path are always pinned, to the first and last position keys"));
             }
             Some(p) => {
                 if ui
-                    .button(tr!("Unpin from Frame {frame}", frame = shown.start + p.frame + 1))
+                    .press(tr!("Unpin from Frame {frame}", frame = shown.start + p.frame + 1))
                     .on_hover_text(tr!("The point shapes the path only; its frame's X and Y keyframes go"))
                     .clicked()
                 {
@@ -475,7 +476,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) -> bool {
             }
             None => {
                 let why = shown.unpinnable(a);
-                let resp = ui.add_enabled(why.is_none(), egui::Button::new(tr!("Pin to Frame {frame}", frame = frame)));
+                let resp = ui.add_enabled(why.is_none(), Button::new(tr!("Pin to Frame {frame}", frame = frame)));
                 let resp = match why {
                     Some(why) => resp.on_disabled_hover_text(why),
                     None => resp.on_hover_text(tr!("The object passes this point exactly on frame {frame}", frame = frame)),
@@ -490,7 +491,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) -> bool {
     }
     let deletable = anchors.iter().any(|a| !is_end(*a, n));
     let label = if anchors.len() > 1 { tr!("Delete Points") } else { tr!("Delete Point") };
-    let resp = ui.add_enabled(deletable, egui::Button::new(label));
+    let resp = ui.add_enabled(deletable, Button::new(label));
     let resp = if deletable {
         resp
     } else {
@@ -500,7 +501,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) -> bool {
         delete_selected(app);
         ui.close();
     }
-    if ui.button(tr!("Straighten Path")).on_hover_text(tr!("Back to the straight path the X and Y curves trace")).clicked() {
+    if ui.press(tr!("Straighten Path")).on_hover_text(tr!("Back to the straight path the X and Y curves trace")).clicked() {
         app.run("motion.clear_path", json!({}));
         app.motion_anchors.clear();
         ui.close();

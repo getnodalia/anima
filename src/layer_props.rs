@@ -6,6 +6,7 @@
 
 use crate::a11y::Named;
 use crate::app::App;
+use crate::own::{Combo, Controls as _, Field, Number, Radio};
 use crate::theme::{FORM_LABEL_DIALOG, Type, form_row, text, to_color32};
 use anima_engine::doc::{LayerId, LayerKind, MAX_LAYER_HEIGHT, Rgba};
 use egui::Key;
@@ -107,7 +108,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         }
         ui.set_min_width(420.0);
         form_row(ui, FORM_LABEL_DIALOG, tr!("Name"), |ui| {
-            let r = ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Layer name"));
+            let r = ui.add(Field::line(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Layer name"));
             if d.focus {
                 crate::theme::focus_selected(ui, &r, &d.name);
                 d.focus = false;
@@ -132,7 +133,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                         "guided" => can_guide || d.ty == k,
                         _ => true,
                     };
-                    let r = ui.add_enabled(allowed, egui::RadioButton::new(d.ty == k, name));
+                    let r = ui.add_enabled(allowed, Radio::new(d.ty == k, name));
                     let r = if allowed {
                         r
                     } else if k == "masked" {
@@ -150,7 +151,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             form_row(ui, FORM_LABEL_DIALOG, tr!("Mask type"), |ui| {
                 ui.horizontal(|ui| {
                     for (k, name, what) in mask_types() {
-                        if ui.radio(d.mask == k, name).on_hover_text(what).clicked() {
+                        if crate::theme::radio(ui, d.mask == k, name).on_hover_text(what).clicked() {
                             d.mask = k.to_string();
                         }
                     }
@@ -174,17 +175,17 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             form_row(ui, FORM_LABEL_DIALOG, tr!("Opacity"), |ui| {
                 let tip = tr!("How strongly the layer shows, in the movie and every export. Its artwork fades together, so overlapping parts don't show through each other; a folder fades the layers in it");
                 // A slider to drag and a field to type in, each with its own name.
-                ui.add(nodalia_theme::slider::Slider::new(&mut d.opacity, 0.0..=100.0).show_value(false)).on_hover_text(tip).set_name(tr!("Layer opacity"));
-                ui.add(egui::DragValue::new(&mut d.opacity).range(0.0..=100.0).suffix(" %").speed(1.0).max_decimals(0)).on_hover_text(tip).set_name(tr!("Layer opacity (percent)"));
+                crate::a11y::bar(ui, &mut d.opacity, 0.0..=100.0, tr!("Layer opacity"), Default::default()).on_hover_text(tip);
+                ui.add(Number::new(&mut d.opacity).range(0.0..=100.0).suffix(" %").speed(1.0).max_decimals(0)).on_hover_text(tip).set_name(tr!("Layer opacity (percent)"));
             });
         }
         form_row(ui, FORM_LABEL_DIALOG, tr!("Layer height"), |ui| {
-            egui::ComboBox::from_id_salt("layer_props_height")
+            Combo::new("layer_props_height")
                 .width(96.0)
                 .selected_text(text(Type::Data, format!("{} %", u32::from(d.height) * 100)))
                 .show_ui(ui, |ui| {
                     for h in 1..=MAX_LAYER_HEIGHT {
-                        if ui.selectable_label(d.height == h, text(Type::Data, format!("{} %", u32::from(h) * 100))).clicked() {
+                        if ui.choice(d.height == h, text(Type::Data, format!("{} %", u32::from(h) * 100))).clicked() {
                             d.height = h;
                         }
                     }
@@ -194,10 +195,10 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         });
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.button(tr!("OK")).clicked() {
+            if ui.press(tr!("OK")).clicked() {
                 submit = true;
             }
-            if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 cancel = true;
             }
         });

@@ -16,7 +16,7 @@ pub const OLDER_EXTENSIONS: [&str; 2] = ["anima", "anicraft"];
 pub fn is_native_extension(ext: &str) -> bool {
     std::iter::once(EXTENSION).chain(OLDER_EXTENSIONS).any(|native| ext.eq_ignore_ascii_case(native))
 }
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::sync::Arc;
 
 /// The newest envelope version this build reads (v1 inline paths; v2 shared path table; v3
@@ -33,26 +33,6 @@ pub const MIXED_ARMATURES_VERSION: u32 = 4;
 /// with a message naming the version instead of opening with parts missing.
 pub fn version_for(doc: &Document) -> u32 {
     if doc.has_mixed_armatures() { MIXED_ARMATURES_VERSION } else { BASE_VERSION }
-}
-
-/// The envelope for versions past the shared crate's own: the same fields in the same order,
-/// and the same compact-or-pretty rule, with the version the document needs.
-#[derive(Serialize)]
-struct EnvelopeOut<'a> {
-    format: &'a str,
-    version: u32,
-    generator: &'a str,
-    paths: &'a [Arc<Path>],
-    document: &'a Document,
-}
-
-fn write_as(version: u32, generator: &str, paths: &[Arc<Path>], doc: &Document) -> Result<String, serde_json::Error> {
-    if version <= BASE_VERSION {
-        return nodalia_anima_format::write(generator, paths, doc);
-    }
-    let envelope = EnvelopeOut { format: FORMAT_NAME, version, generator, paths, document: doc };
-    let compact = serde_json::to_string(&envelope)?;
-    if compact.len() < nodalia_anima_format::PRETTY_LIMIT { serde_json::to_string_pretty(&envelope) } else { Ok(compact) }
 }
 
 /// Ánima document deserialization uses its own path-table scope while the shared format crate
@@ -75,7 +55,8 @@ pub fn to_json(doc: &Document) -> Result<String, EngineError> {
     let paths = path_table::build_table(doc);
     let generator = format!("Ánima {}", env!("CARGO_PKG_VERSION"));
     let version = version_for(doc);
-    path_table::write_with_paths(&paths, || write_as(version, &generator, &paths, doc)).map_err(|e| EngineError::Format(e.to_string()))
+    path_table::write_with_paths(&paths, || nodalia_anima_format::write_version(version, &generator, &paths, doc))
+        .map_err(|e| EngineError::Format(e.to_string()))
 }
 
 pub fn from_json(text: &str) -> Result<Document, EngineError> {
@@ -143,6 +124,23 @@ mod tests {
         let d = sample::demo();
         let back = from_json(&to_json(&d).unwrap()).unwrap();
         assert_eq!(d, back);
+    }
+
+    #[test]
+    fn gimp_swatches_and_shared_paths_round_trip_together() {
+        let palette = "\u{feff}GIMP Palette\r\nName: Mar\r\n3 29 53 Azul   noche\r\n999 0 0 Invalid\r\n255 201 107 Untitled\r\n19 183 170 Río\r\n";
+        let (_, colors) = anima_doc::swatch::parse_gpl(palette).unwrap();
+        let mut doc = from_json(include_str!("../tests/fixtures/armature-v3-shape.anima")).unwrap();
+        doc.swatches = Arc::new(colors);
+        let wire = to_json(&doc).unwrap();
+        let envelope: serde_json::Value = serde_json::from_str(&wire).unwrap();
+        assert_eq!(envelope["version"], 3);
+        assert_eq!(envelope["paths"].as_array().unwrap().len(), 2);
+        let reopened = from_json(&wire).unwrap();
+        assert_eq!(reopened, doc);
+        let names: Vec<_> = reopened.swatches.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Azul noche", "", "Río"]);
+        assert_eq!(reopened.swatches[2].paint.primary_color().to_hex(), "#13b7aa");
     }
 
     #[test]

@@ -9,6 +9,7 @@
 
 use crate::a11y::Named;
 use crate::app::{App, Drag};
+use crate::own::{Button, Controls as _};
 use crate::prefs::{ONION_REACH_MAX, OnionPrefs};
 use crate::theme::{T, Type, color, font, text, to_color32, to_rgba};
 use anima_engine::doc::Rgba;
@@ -127,7 +128,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
     let o = app.onion;
     let key = app.keymap.primary("view.onion").unwrap_or("").to_string();
     let mut ghosts = o.ghosts;
-    if ui.checkbox(&mut ghosts, a11y_key(tr!("Onion Skin"), &key)).changed() {
+    if crate::theme::checkbox(ui, &mut ghosts, a11y_key(tr!("Onion Skin"), &key)).changed() {
         toggle_ghosts(app);
     }
     let mut multi = o.edit_multiple;
@@ -139,11 +140,12 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
         toggle_edit_multiple(app);
     }
     let mut outlines = o.outlines;
-    if ui.checkbox(&mut outlines, tr!("Outlines")).on_hover_text(tr!("Draw onion frames as outlines only")).changed() {
+    if crate::theme::checkbox(ui, &mut outlines, tr!("Outlines")).on_hover_text(tr!("Draw onion frames as outlines only")).changed() {
         change(app, &ctx, |o, _| o.outlines = outlines);
     }
     let mut keys = o.keyframes_only;
-    if ui.checkbox(&mut keys, tr!("Keyframes Only")).on_hover_text(tr!("Onion-skin only the frames where a keyframe starts")).changed() {
+    if crate::theme::checkbox(ui, &mut keys, tr!("Keyframes Only")).on_hover_text(tr!("Onion-skin only the frames where a keyframe starts")).changed()
+    {
         change(app, &ctx, |o, _| o.keyframes_only = keys);
     }
     ui.separator();
@@ -169,14 +171,14 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
         for n in PRESETS {
             let on = o.markers == Markers::Relative { before: n, after: n };
             if ui
-                .selectable_label(on, tr!("Onion {n}", n = n))
+                .choice(on, tr!("Onion {n}", n = n))
                 .on_hover_text(trn!("{n} frame before and after the playhead", "{n} frames before and after the playhead", n as usize))
                 .clicked()
             {
                 change(app, &ctx, |o, _| o.preset(n));
             }
         }
-        if ui.selectable_label(o.is_all(), tr!("Onion All")).on_hover_text(tr!("Every frame of the timeline")).clicked() {
+        if ui.choice(o.is_all(), tr!("Onion All")).on_hover_text(tr!("Every frame of the timeline")).clicked() {
             change(app, &ctx, |o, _| o.all());
         }
     });
@@ -191,7 +193,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
         change(app, &ctx, |o, _| o.tint = tint);
     }
     let mut fade = o.fade;
-    if ui.checkbox(&mut fade, tr!("Fade by Distance")).on_hover_text(tr!("Frames farther from the playhead are fainter")).changed() {
+    if crate::theme::checkbox(ui, &mut fade, tr!("Fade by Distance")).on_hover_text(tr!("Frames farther from the playhead are fainter")).changed() {
         change(app, &ctx, |o, _| o.fade = fade);
     }
     ui.horizontal(|ui| {
@@ -220,7 +222,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
             }
         }
         let custom = app.prefs.onion.past.is_some() || app.prefs.onion.future.is_some();
-        if ui.add_enabled(custom, egui::Button::new(tr!("Reset"))).on_hover_text(tr!("Back to the theme's colours")).clicked() {
+        if ui.add_enabled(custom, Button::new(tr!("Reset"))).on_hover_text(tr!("Back to the theme's colours")).clicked() {
             change(app, &ctx, |o, p| {
                 p.past = None;
                 p.future = None;
@@ -598,12 +600,12 @@ pub fn context_menu(app: &mut App, ui: &mut egui::Ui) {
     }
     if selected {
         ui.separator();
-        ui.menu_button(tr!("Transform"), |ui| {
+        ui.menu(tr!("Transform"), |ui| {
             for id in ["modify.rotate_cw", "modify.rotate_ccw", "modify.flip_h", "modify.flip_v"] {
                 crate::menus::cmd_item(app, ui, id);
             }
         });
-        ui.menu_button(tr!("Align"), |ui| {
+        ui.menu(tr!("Align"), |ui| {
             for id in ["align.left", "align.hcenter", "align.right", "align.top", "align.vcenter", "align.bottom"] {
                 crate::menus::cmd_item(app, ui, id);
             }

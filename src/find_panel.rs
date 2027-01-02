@@ -6,10 +6,11 @@
 
 use crate::a11y::{self, Named};
 use crate::app::App;
-use crate::theme::{T, TARGET, Type, color, font, text};
+use crate::own::{self, Area, Button, Combo, Controls as _};
+use crate::theme::{T, TARGET, Type, text};
 use anima_engine::StateId;
 use anima_engine::find::{self, Field, Hit, Kind, Query, TextOptions, Where};
-use egui::{Align2, Rect, Role, Sense, pos2, vec2};
+use egui::{Rect, Role, Sense, pos2, vec2};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -277,7 +278,7 @@ fn query_rows(app: &mut App, ui: &mut egui::Ui) -> bool {
     let label_w = 92.0;
     let row = |ui: &mut egui::Ui, label: &str, add: &mut dyn FnMut(&mut egui::Ui)| {
         ui.horizontal(|ui| {
-            ui.add_sized(vec2(label_w, TARGET), egui::Label::new(text(Type::Label, label)));
+            ui.add_sized(vec2(label_w, TARGET), egui::Label::new(text(Type::Label, label)).halign(egui::Align::LEFT));
             add(ui);
         });
     };
@@ -285,8 +286,7 @@ fn query_rows(app: &mut App, ui: &mut egui::Ui) -> bool {
     match app.find.kind {
         Kind::Text => {
             row(ui, tr!("Find"), &mut |ui| {
-                let r =
-                    ui.add(egui::TextEdit::singleline(&mut app.find.text).desired_width(w).hint_text(tr!("Text to find"))).named(tr!("Text to find"));
+                let r = ui.add(own::Field::line(&mut app.find.text).desired_width(w).hint_text(tr!("Text to find"))).named(tr!("Text to find"));
                 if app.find.focus {
                     r.request_focus();
                     app.find.focus = false;
@@ -294,7 +294,7 @@ fn query_rows(app: &mut App, ui: &mut egui::Ui) -> bool {
                 enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             });
             row(ui, tr!("Replace with"), &mut |ui| {
-                ui.add(egui::TextEdit::singleline(&mut app.find.with).desired_width(w).hint_text(if app.find.opts.regex {
+                ui.add(own::Field::line(&mut app.find.with).desired_width(w).hint_text(if app.find.opts.regex {
                     tr!("$1 puts back a group")
                 } else {
                     tr!("Replacement text")
@@ -350,7 +350,7 @@ fn doc_fonts(doc: &anima_engine::doc::Document) -> Vec<String> {
 
 fn font_combo(ui: &mut egui::Ui, id: &str, value: &mut String, options: &[String], name: &str, w: f32) {
     let shown = if value.is_empty() { tr!("Choose a font").to_string() } else { value.clone() };
-    egui::ComboBox::from_id_salt(id)
+    Combo::new(id)
         .width(w)
         .selected_text(shown)
         .show_ui(ui, |ui| {
@@ -358,7 +358,7 @@ fn font_combo(ui: &mut egui::Ui, id: &str, value: &mut String, options: &[String
                 ui.label(text(Type::Caption, tr!("No text uses a font yet")));
             }
             for f in options.iter().take(2_000) {
-                if ui.selectable_label(f == value, f.as_str()).clicked() {
+                if ui.choice(f == value, f.as_str()).clicked() {
                     value.clone_from(f);
                 }
             }
@@ -381,7 +381,7 @@ fn library_items(app: &App, kind: Kind) -> Vec<(u64, String)> {
 fn item_combo(ui: &mut egui::Ui, id: &str, value: &mut Option<u64>, items: &[(u64, String)], name: &str, w: f32) {
     let shown =
         value.and_then(|v| items.iter().find(|(i, _)| *i == v)).map_or_else(|| tr!("Choose from the Library").to_string(), |(_, n)| n.clone());
-    egui::ComboBox::from_id_salt(id)
+    Combo::new(id)
         .width(w)
         .selected_text(shown)
         .show_ui(ui, |ui| {
@@ -389,7 +389,7 @@ fn item_combo(ui: &mut egui::Ui, id: &str, value: &mut Option<u64>, items: &[(u6
                 ui.label(text(Type::Caption, tr!("The Library has none")));
             }
             for (i, n) in items {
-                if ui.selectable_label(*value == Some(*i), n.as_str()).clicked() {
+                if ui.choice(*value == Some(*i), n.as_str()).clicked() {
                     *value = Some(*i);
                 }
             }
@@ -403,12 +403,12 @@ fn panel(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.label(text(Type::Label, tr!("Search for")));
         let before = app.find.kind;
-        egui::ComboBox::from_id_salt("find_kind")
+        Combo::new("find_kind")
             .width(110.0)
             .selected_text(crate::i18n::t(kind_label(app.find.kind)))
             .show_ui(ui, |ui| {
                 for k in Kind::ALL {
-                    ui.selectable_value(&mut app.find.kind, k, crate::i18n::t(kind_label(k)));
+                    ui.choose(&mut app.find.kind, k, crate::i18n::t(kind_label(k)));
                 }
             })
             .response
@@ -418,13 +418,12 @@ fn panel(app: &mut App, ui: &mut egui::Ui) {
         }
         ui.label(text(Type::Label, tr!("in")));
         let scope = if app.find.document { tr!("The whole document") } else { tr!("This scene") };
-        egui::ComboBox::from_id_salt("find_scope")
+        Combo::new("find_scope")
             .width(150.0)
             .selected_text(scope)
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut app.find.document, false, tr!("This scene")).on_hover_text(tr!("The current scene and every symbol in it"));
-                ui.selectable_value(&mut app.find.document, true, tr!("The whole document"))
-                    .on_hover_text(tr!("Every scene, and every symbol in the Library"));
+                ui.choose(&mut app.find.document, false, tr!("This scene")).on_hover_text(tr!("The current scene and every symbol in it"));
+                ui.choose(&mut app.find.document, true, tr!("The whole document")).on_hover_text(tr!("Every scene, and every symbol in the Library"));
             })
             .response
             .set_name(tr!("Where to search"));
@@ -435,28 +434,28 @@ fn panel(app: &mut App, ui: &mut egui::Ui) {
     match app.find.kind {
         Kind::Text => {
             ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut app.find.opts.match_case, tr!("Match case"));
-                ui.checkbox(&mut app.find.opts.whole_word, tr!("Whole word"));
-                ui.checkbox(&mut app.find.opts.regex, tr!("Regular expression"))
+                crate::theme::checkbox(ui, &mut app.find.opts.match_case, tr!("Match case"));
+                crate::theme::checkbox(ui, &mut app.find.opts.whole_word, tr!("Whole word"));
+                crate::theme::checkbox(ui, &mut app.find.opts.regex, tr!("Regular expression"))
                     .on_hover_text(tr!("A pattern such as h.llo or \\d+ (Rust regex syntax; runs in linear time)"));
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label(text(Type::Label, tr!("Look in")));
                 let w = &mut app.find.within;
-                ui.checkbox(&mut w.text, tr!("Text fields"));
-                ui.checkbox(&mut w.labels, tr!("Frame labels"));
-                ui.checkbox(&mut w.layers, tr!("Layer names"));
-                ui.checkbox(&mut w.instances, tr!("Instance names"));
-                ui.checkbox(&mut w.scripts, tr!("Scripts"));
+                crate::theme::checkbox(ui, &mut w.text, tr!("Text fields"));
+                crate::theme::checkbox(ui, &mut w.labels, tr!("Frame labels"));
+                crate::theme::checkbox(ui, &mut w.layers, tr!("Layer names"));
+                crate::theme::checkbox(ui, &mut w.instances, tr!("Instance names"));
+                crate::theme::checkbox(ui, &mut w.scripts, tr!("Scripts"));
             });
         }
         Kind::Color => {
             ui.horizontal_wrapped(|ui| {
                 ui.label(text(Type::Label, tr!("Look in")));
                 let w = &mut app.find.within;
-                ui.checkbox(&mut w.fills, tr!("Fills"));
-                ui.checkbox(&mut w.strokes, tr!("Strokes"));
-                ui.checkbox(&mut w.text_color, tr!("Text"));
+                crate::theme::checkbox(ui, &mut w.fills, tr!("Fills"));
+                crate::theme::checkbox(ui, &mut w.strokes, tr!("Strokes"));
+                crate::theme::checkbox(ui, &mut w.text_color, tr!("Text"));
             });
         }
         _ => {}
@@ -473,25 +472,22 @@ fn panel(app: &mut App, ui: &mut egui::Ui) {
     let next = |k: &str| app.keymap.primary(k).map(crate::platform::shortcut_label).unwrap_or_default();
     let (next_key, prev_key) = (next("view.find_next"), next("view.find_prev"));
     ui.horizontal(|ui| {
-        if ui
-            .add_enabled(any, egui::Button::new(tr!("Find Next")))
-            .on_hover_text(a11y::with_key(tr!("Go to the next result"), Some(&next_key)))
-            .clicked()
+        if ui.add_enabled(any, Button::new(tr!("Find Next"))).on_hover_text(a11y::with_key(tr!("Go to the next result"), Some(&next_key))).clicked()
             || (enter && any)
         {
             step(app, true);
         }
         if ui
-            .add_enabled(any, egui::Button::new(tr!("Find Previous")))
+            .add_enabled(any, Button::new(tr!("Find Previous")))
             .on_hover_text(a11y::with_key(tr!("Go to the previous result"), Some(&prev_key)))
             .clicked()
         {
             step(app, false);
         }
-        if ui.add_enabled(any, egui::Button::new(tr!("Replace"))).on_hover_text(tr!("Replace the current result, then go to the next")).clicked() {
+        if ui.add_enabled(any, Button::new(tr!("Replace"))).on_hover_text(tr!("Replace the current result, then go to the next")).clicked() {
             replace_one(app);
         }
-        if ui.add_enabled(any, egui::Button::new(tr!("Replace All"))).on_hover_text(tr!("Replace every result, as one step you can undo")).clicked() {
+        if ui.add_enabled(any, Button::new(tr!("Replace All"))).on_hover_text(tr!("Replace every result, as one step you can undo")).clicked() {
             let p = app.find.params();
             app.request("find.replace", p);
         }
@@ -529,7 +525,7 @@ fn results_list(app: &mut App, ui: &mut egui::Ui, list: &[Hit]) {
     let mut clicked = None;
     let current = app.find.current;
     let kind = app.find.kind;
-    egui::ScrollArea::vertical().id_salt("find_results").max_height(260.0).min_scrolled_height(TARGET * 6.0).auto_shrink([false, true]).show_rows(
+    Area::vertical().id_salt("find_results").max_height(260.0).min_scrolled_height(TARGET * 6.0).auto_shrink([false, true]).rows(
         ui,
         TARGET,
         list.len(),
@@ -539,12 +535,7 @@ fn results_list(app: &mut App, ui: &mut egui::Ui, list: &[Hit]) {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TARGET), Sense::click());
                 let p = ui.painter();
                 let on = current == Some(i);
-                if on || resp.hovered() {
-                    p.rect_filled(r, T.rc(), if on { T.accent_dim } else { T.hover });
-                }
-                if on {
-                    p.rect_filled(Rect::from_min_size(r.left_top(), vec2(3.0, r.height())), 0.0, T.accent);
-                }
+                crate::theme::row_back(p, r, on, resp.hovered());
                 // What was found (the text around a match), then where.
                 let what = match kind {
                     Kind::Text => h.context.clone(),
@@ -555,20 +546,8 @@ fn results_list(app: &mut App, ui: &mut egui::Ui, list: &[Hit]) {
                 let half = r.width() * 0.5;
                 let left = Rect::from_min_max(pos2(r.left() + 8.0, r.top()), pos2(r.left() + half, r.bottom()));
                 let right = Rect::from_min_max(pos2(r.left() + half + 6.0, r.top()), pos2(r.right() - 6.0, r.bottom()));
-                let g = p.layout_no_wrap(what.clone(), font(Type::Body), color(Type::Body));
-                p.with_clip_rect(left.intersect(ui.clip_rect())).galley(
-                    pos2(left.left(), r.center().y - g.rect.height() / 2.0),
-                    g,
-                    color(Type::Body),
-                );
-                let label = format!("{field} · {place}");
-                p.with_clip_rect(right.intersect(ui.clip_rect())).text(
-                    pos2(right.left(), r.center().y),
-                    Align2::LEFT_CENTER,
-                    &label,
-                    font(Type::Caption),
-                    color(Type::Caption),
-                );
+                crate::theme::line(ui, left, &what, Type::Body);
+                crate::theme::line(ui, right, &format!("{field} · {place}"), Type::Caption);
                 let name = tr!("{what}, {field}, {place}", what = what, field = field, place = place);
                 a11y::control(ui, &resp, Role::Button, &name, Some(on));
                 if resp.on_hover_text(&name).clicked() {

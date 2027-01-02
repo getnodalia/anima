@@ -11,6 +11,7 @@
 //! `draw.freehand`, `path.*`), so agents and the CLI draw and edit exactly the same way.
 
 use crate::app::{App, Drag, Tool};
+use crate::own::Controls as _;
 use crate::theme::T;
 use anima_engine::cmds_rawsub::{Handle, RawPoints};
 use anima_engine::doc::{ElementId, ElementKind};
@@ -462,7 +463,7 @@ pub fn point_menu(app: &mut App, ui: &mut egui::Ui) -> bool {
     if app.tool != Tool::Subselect || (!raw && selected_anchors(app).is_empty()) {
         return false;
     }
-    if ui.button(tr!("Make Smooth")).clicked() {
+    if ui.press(tr!("Make Smooth")).clicked() {
         if raw {
             raw_convert(app, true)
         } else {
@@ -470,7 +471,7 @@ pub fn point_menu(app: &mut App, ui: &mut egui::Ui) -> bool {
         }
         ui.close();
     }
-    if ui.button(tr!("Make Corner")).clicked() {
+    if ui.press(tr!("Make Corner")).clicked() {
         if raw {
             raw_convert(app, false)
         } else {
@@ -480,7 +481,7 @@ pub fn point_menu(app: &mut App, ui: &mut egui::Ui) -> bool {
     }
     ui.separator();
     let label = if raw { trn!("Delete Point", "Delete Points", app.raw_anchors.len()) } else { tr!("Delete Point").to_string() };
-    if ui.button(label).clicked() {
+    if ui.press(label).clicked() {
         if raw {
             raw_delete(app)
         } else {

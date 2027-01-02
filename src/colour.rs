@@ -10,6 +10,7 @@
 //! View state only: what a colour is used for is the caller's (a tool's swatch, or a command).
 
 use crate::a11y::Named;
+use crate::own::{Controls as _, Field, Number};
 use crate::theme::{T, Type, text, to_color32, with_type};
 use anima_engine::doc::Rgba;
 use egui::{Color32, Id, Pos2, Rect, Response, Sense, Stroke, StrokeKind, pos2, vec2};
@@ -268,14 +269,14 @@ pub(crate) fn picker(ui: &mut egui::Ui, popup: Id, c: &mut [u8; 4], alpha: bool,
     }
     ui.horizontal(|ui| {
         let before = view;
-        ui.selectable_value(&mut view, View::Swatches, tr!("Swatches")).on_hover_text(tr!("The web-safe palette and the colours used lately"));
-        ui.selectable_value(&mut view, View::Mixer, tr!("Mixer")).on_hover_text(tr!("Any colour: hue, saturation and brightness"));
+        ui.choose(&mut view, View::Swatches, tr!("Swatches")).on_hover_text(tr!("The web-safe palette and the colours used lately"));
+        ui.choose(&mut view, View::Mixer, tr!("Mixer")).on_hover_text(tr!("Any colour: hue, saturation and brightness"));
         if view != before {
             ui.data_mut(|d| d.insert_temp(view_id, view));
         }
         if let Some(none) = none {
             ui.separator();
-            if ui.selectable_label(*none, tr!("No colour")).on_hover_text(tr!("Draw without this colour")).clicked() {
+            if ui.choice(*none, tr!("No colour")).on_hover_text(tr!("Draw without this colour")).clicked() {
                 *none = !*none;
                 changed = true;
             }
@@ -318,20 +319,10 @@ pub(crate) fn picker(ui: &mut egui::Ui, popup: Id, c: &mut [u8; 4], alpha: bool,
             ui.label(tr!("Alpha")).on_hover_text(tip);
             let mut pct = f32::from(c[3]) / 255.0 * 100.0;
             ui.spacing_mut().slider_width = 148.0;
-            // The theme's slider rail is the popup's own colour, so the bar would vanish into it.
             let name = tr!("Alpha");
-            let bar = ui
-                .scope(|ui| {
-                    let v = ui.visuals_mut();
-                    v.widgets.inactive.bg_fill = T.hover;
-                    v.selection.bg_fill = T.accent;
-                    ui.add(nodalia_theme::slider::Slider::new(&mut pct, 0.0..=100.0).show_value(false))
-                })
-                .inner
-                .named(name);
+            let bar = crate::a11y::bar(ui, &mut pct, 0.0..=100.0, name, Default::default());
             let num =
-                with_type(ui, Type::Data, |ui| ui.add(egui::DragValue::new(&mut pct).range(0.0..=100.0).suffix(" %").max_decimals(0).speed(0.5)))
-                    .named(name);
+                with_type(ui, Type::Data, |ui| ui.add(Number::new(&mut pct).range(0.0..=100.0).suffix(" %").max_decimals(0).speed(0.5))).named(name);
             let r = bar.union(num);
             if r.on_hover_text(tip).changed() {
                 c[3] = (pct.clamp(0.0, 100.0) / 100.0 * 255.0).round() as u8;
@@ -402,7 +393,7 @@ fn hex_field(ui: &mut egui::Ui, popup: Id, c: &[u8; 4], alpha: bool) -> Option<[
     let buf_id = popup.with("hex");
     let current = to_hex(*c, alpha);
     let mut s: String = ui.data(|d| d.get_temp(buf_id)).unwrap_or_else(|| current.clone());
-    let r = with_type(ui, Type::Data, |ui| ui.add(egui::TextEdit::singleline(&mut s).desired_width(if alpha { 86.0 } else { 66.0 }).char_limit(10)));
+    let r = with_type(ui, Type::Data, |ui| ui.add(Field::line(&mut s).desired_width(if alpha { 86.0 } else { 66.0 }).char_limit(10)));
     let r = r.named(tr!("Hex colour")).on_hover_text(if alpha {
         tr!("Hex colour: #rrggbb, or #rrggbbaa with alpha")
     } else {

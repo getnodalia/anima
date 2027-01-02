@@ -66,32 +66,34 @@ on a Mac, and **Ctrl+Shift+S** is **⇧⌘S**. The menus always show the keys fo
 
 When you open Ánima without a document, the start screen appears.
 
-![The start screen, with new document sizes, templates, Open, the sample animation and recent files](images/start-screen.png)
+![The start screen: blank sheets to start from, and your animations and templates on a tray below](images/start-screen.png)
 
 From here you can:
 
-* **Create new**: pick a size. HD video is 1280 × 720, Full HD video is 1920 × 1080, Square
-  post is 1080 × 1080 and Vertical story is 1080 × 1920. Under **Custom size**, type a width
-  and height, choose a frame rate and press **Create**.
-* **Templates**: start from a ready-made document: Leaderboard banner (728 × 90), Rectangle
-  banner (300 × 250), Social square (1080 × 1080 at 30 fps), Story 9:16 (1080 × 1920, with the
-  strips an app covers marked), Looping animation (800 × 800, two seconds), Video title card
-  (1920 × 1080 with a lower-third band), Storyboard 16:9 (six labelled panels), Character
-  turnaround, a Lip-sync mouth chart, a Walk cycle (eight labelled poses) and a Bouncing ball
-  (five labelled keyframes) to practise on. Templates come with named layers,
-  and with guides on a locked guide layer that show while you draw but never export.
-  Templates you save yourself appear under **My templates**.
-* **Open…**: open an Ánima document, or an Animate `.fla` or `.xfl` file.
+* **Start from a blank sheet**: each one is drawn in its real shape. HD video is 1280 × 720,
+  Full HD video is 1920 × 1080, Square post is 1080 × 1080 and Vertical story is 1080 × 1920.
+  For another size, click **Custom size**, type a width and height, choose a frame rate and
+  press **Create**.
+* **Your animations**: your last documents, each with a picture of its first frame. Right-click
+  one to pin it to the top or remove it from the list.
+* **Templates**: switch the tray to start from a ready-made document: Leaderboard banner
+  (728 × 90), Rectangle banner (300 × 250), Social square (1080 × 1080 at 30 fps), Story 9:16
+  (1080 × 1920, with the strips an app covers marked), Looping animation (800 × 800, two
+  seconds), Video title card (1920 × 1080 with a lower-third band), Storyboard 16:9 (six
+  labelled panels), Character turnaround, a Lip-sync mouth chart, a Walk cycle (eight labelled
+  poses) and a Bouncing ball (five labelled keyframes) to practise on. Templates come with named
+  layers, and with guides on a locked guide layer that show while you draw but never export.
+  Templates you save yourself come first; right-click one to delete it.
+* **Open**: open an Ánima document, or an Animate `.fla` or `.xfl` file.
 * **Sample animation**: open a short animation (a bouncing ball, a spinning star and a sun
   over hills, 48 frames at 24 fps) to look at and take apart.
-* **Recent**: your last documents, each with a picture of its first frame. You can pin
-  favourites to the top, and remove files from the list.
+* **See all**: show every file or template of the tray at once.
 
 You can also drop a document anywhere on the window to open it.
 
 Press **Esc** to close the start screen and go back to the document behind it. To get the
 screen back later, choose **File › Start Screen**. If you'd rather not see it at every start,
-clear **Show this screen when Ánima starts** at the bottom.
+clear **Show the start screen** in Preferences.
 
 The same choices are in the File menu: **File › New** (**Ctrl+N**, **⌘N** on macOS),
 **File › New from Template…**, **File › New from Sample**, **File › Open…** (**Ctrl+O**)
@@ -155,7 +157,7 @@ including the images and sounds you imported. To save a copy under a new name, c
 has unsaved changes, it asks you first, and it does the same when you quit.
 
 To start new documents from this one later, choose **File › Save as Template…**. Give the
-template a name and a category. It then appears under **My templates** on the start screen.
+template a name and a category. It then appears first under **Templates** on the start screen.
 
 ## Autosave and crash recovery
 

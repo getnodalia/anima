@@ -4,6 +4,7 @@
 //! commands change it, and the window copies it into the preferences whenever it changes.
 
 use crate::app::App;
+use crate::own::{Button, Controls as _};
 use crate::platform;
 use crate::theme::{Type, text};
 use anima_engine::cmds_recent::{self, RecentFile};
@@ -90,11 +91,6 @@ pub fn display_name(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// The name of the folder it is in.
-pub fn folder_name(path: &Path) -> String {
-    path.parent().and_then(Path::file_name).map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-}
-
 /// The recent files with whether each is still there.
 pub fn entries(app: &App) -> Vec<(usize, RecentFile, bool)> {
     app.s.recent.entries().iter().enumerate().map(|(i, e)| (i, e.clone(), !cmds_recent::exists(&e.path))).collect()
@@ -122,7 +118,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
         let name = display_name(&e.path);
         ui.horizontal(|ui| {
             let label = if *missing { tr!("{name} (missing)", name = name) } else { name.clone() };
-            let r = ui.add_enabled(!*missing, egui::Button::new(label).min_size(egui::vec2(200.0, 0.0)));
+            let r = ui.add_enabled(!*missing, Button::new(label).min_size(egui::vec2(200.0, 0.0)));
             let tip = e.path.display().to_string();
             let r = if *missing { r.on_disabled_hover_text(tr!("{path} is no longer there", path = tip)) } else { r.on_hover_text(tip) };
             if r.clicked() {
@@ -130,11 +126,11 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if *missing {
-                    if ui.small_button(tr!("Remove")).on_hover_text(tr!("Take it off the list")).clicked() {
+                    if ui.small_press(tr!("Remove")).on_hover_text(tr!("Take it off the list")).clicked() {
                         act = Some(("prefs.recent_remove", json!({"index": i})));
                     }
                 } else if ui
-                    .small_button(if e.pinned { tr!("Unpin") } else { tr!("Pin") })
+                    .small_press(if e.pinned { tr!("Unpin") } else { tr!("Pin") })
                     .on_hover_text(if e.pinned { tr!("Let it move down the list again") } else { tr!("Keep it at the top of the list") })
                     .clicked()
                 {
@@ -144,7 +140,7 @@ pub fn menu(app: &mut App, ui: &mut egui::Ui) {
         });
     }
     ui.separator();
-    if ui.button(tr!("Clear Recent Files")).on_hover_text(tr!("Pinned files stay")).clicked() {
+    if ui.press(tr!("Clear Recent Files")).on_hover_text(tr!("Pinned files stay")).clicked() {
         act = Some(("prefs.recent_clear", json!({})));
     }
     if let Some((id, params)) = act {

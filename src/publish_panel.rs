@@ -14,6 +14,7 @@
 
 use crate::a11y::Named;
 use crate::app::App;
+use crate::own::{Area, Button, Combo, Controls as _, Field, Number};
 use crate::theme::{FORM_LABEL_DIALOG, T, TARGET, Type, form_note, form_row, text};
 use anima_engine::doc::publish::{FrameRange, PublishFormat, PublishProfile};
 use anima_engine::publish::{self, Control, Outcome, Publisher, Report, Status};
@@ -351,9 +352,7 @@ fn settings(app: &mut App, ui: &mut egui::Ui) {
                     }
                     let sel = app.publish.selected == f;
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(140.0, TARGET - 4.0), egui::Sense::click());
-                    if sel || resp.hovered() {
-                        ui.painter().rect_filled(r, T.rc(), if sel { T.accent_dim } else { T.hover });
-                    }
+                    crate::theme::row_back(ui.painter(), r, sel, resp.hovered());
                     let font = crate::theme::font(Type::Body);
                     ui.painter().text(
                         egui::pos2(r.left() + 8.0, r.center().y),
@@ -391,13 +390,13 @@ fn output_row(app: &mut App, ui: &mut egui::Ui, f: PublishFormat) {
     let name = base.as_ref().map_or_else(|_| tr!("Untitled").to_string(), |(_, n)| n.clone());
     let checked = publish::resolve(f, &value, &name);
     let resp = form_row(ui, FORM_LABEL_DIALOG, tr!("Output"), |ui| {
-        let edit = egui::TextEdit::singleline(&mut value)
+        let edit = Field::line(&mut value)
             .font(crate::theme::font(Type::Path))
             .desired_width(300.0)
             .char_limit(anima_engine::doc::publish::MAX_OUTPUT_CHARS)
             .hint_text(f.default_output());
         let r = ui.add(edit).named(&tr!("{format} output name", format = label(f)));
-        if ui.button(tr!("Default")).on_hover_text(tr!("Use the format's usual name: {name}", name = f.default_output())).clicked() {
+        if ui.press(tr!("Default")).on_hover_text(tr!("Use the format's usual name: {name}", name = f.default_output())).clicked() {
             value = f.default_output().to_string();
             app.publish.output_edit = None;
             app.run("publish.settings_set", json!({"format": f.key(), "output": value}));
@@ -446,7 +445,7 @@ fn check(app: &mut App, ui: &mut egui::Ui, f: PublishFormat, key: &str, mut on: 
 fn scale_row(app: &mut App, ui: &mut egui::Ui, f: PublishFormat, scale: f32) {
     let mut pct = (scale * 100.0).round();
     form_row(ui, FORM_LABEL_DIALOG, tr!("Scale"), |ui| {
-        let r = ui.add(egui::DragValue::new(&mut pct).range(1.0..=800.0).suffix(" %").speed(1.0)).named(tr!("Scale"));
+        let r = ui.add(Number::new(&mut pct).range(1.0..=800.0).suffix(" %").speed(1.0)).named(tr!("Scale"));
         if r.changed() {
             set(app, f, "scale", json!(pct / 100.0), true);
         }
@@ -468,7 +467,7 @@ fn plays_row(app: &mut App, ui: &mut egui::Ui, f: PublishFormat, plays: u32) {
         if !forever {
             let mut n = plays.max(1);
             ui.label(text(Type::Label, tr!("Plays")));
-            if ui.add(egui::DragValue::new(&mut n).range(1..=anima_engine::doc::publish::MAX_PLAYS).speed(0.1)).named(tr!("Plays")).changed() {
+            if ui.add(Number::new(&mut n).range(1..=anima_engine::doc::publish::MAX_PLAYS).speed(0.1)).named(tr!("Plays")).changed() {
                 set(app, f, "loop", json!(n), true);
             }
         }
@@ -493,11 +492,11 @@ fn range_row(app: &mut App, ui: &mut egui::Ui, f: PublishFormat, r: FrameRange) 
         }
         let mut from = r.from.unwrap_or(0) + 1;
         let mut to = r.to.unwrap_or(total.saturating_sub(1)) + 1;
-        if ui.add(egui::DragValue::new(&mut from).range(1..=to.max(1)).speed(0.2)).named(tr!("First frame")).changed() {
+        if ui.add(Number::new(&mut from).range(1..=to.max(1)).speed(0.2)).named(tr!("First frame")).changed() {
             set(app, f, "from", json!(from - 1), true);
         }
         ui.label(text(Type::Label, tr!("to")));
-        if ui.add(egui::DragValue::new(&mut to).range(from..=total.max(from)).speed(0.2)).named(tr!("Last frame")).changed() {
+        if ui.add(Number::new(&mut to).range(from..=total.max(from)).speed(0.2)).named(tr!("Last frame")).changed() {
             set(app, f, "to", json!(to - 1), true);
         }
     });
@@ -507,10 +506,10 @@ fn frame_row(app: &mut App, ui: &mut egui::Ui, f: PublishFormat, frame: u32) {
     let total = app.s.doc.frame_count();
     let mut shown = frame.min(total.saturating_sub(1)) + 1;
     form_row(ui, FORM_LABEL_DIALOG, tr!("Frame"), |ui| {
-        if ui.add(egui::DragValue::new(&mut shown).range(1..=total.max(1)).speed(0.2)).named(tr!("Frame to publish")).changed() {
+        if ui.add(Number::new(&mut shown).range(1..=total.max(1)).speed(0.2)).named(tr!("Frame to publish")).changed() {
             set(app, f, "frame", json!(shown - 1), true);
         }
-        if ui.button(tr!("Playhead")).on_hover_text(tr!("The frame the playhead is on")).clicked() {
+        if ui.press(tr!("Playhead")).on_hover_text(tr!("The frame the playhead is on")).clicked() {
             let movie = app.s.doc.scene_start(app.s.scene).saturating_add(app.s.frame);
             set(app, f, "frame", json!(movie), false);
         }
@@ -529,7 +528,7 @@ fn options(app: &mut App, ui: &mut egui::Ui, f: PublishFormat) {
             form_row(ui, FORM_LABEL_DIALOG, tr!("Page title"), |ui| {
                 let r = ui
                     .add(
-                        egui::TextEdit::singleline(&mut title)
+                        Field::line(&mut title)
                             .desired_width(300.0)
                             .char_limit(anima_engine::doc::publish::MAX_TITLE_CHARS)
                             .hint_text(tr!("The file's name")),
@@ -579,18 +578,13 @@ fn options(app: &mut App, ui: &mut egui::Ui, f: PublishFormat) {
             let (mut cols, mut pad) = (sh.columns, sh.padding);
             form_row(ui, FORM_LABEL_DIALOG, tr!("Columns"), |ui| {
                 let r = ui
-                    .add(
-                        egui::DragValue::new(&mut cols)
-                            .range(0..=1000)
-                            .speed(0.1)
-                            .custom_formatter(|v, _| if v == 0.0 { tr!("Auto").to_string() } else { format!("{v}") }),
-                    )
+                    .add(Number::new(&mut cols).range(0..=1000).speed(0.1).shows(|v| if v == 0.0 { tr!("Auto").to_string() } else { format!("{v}") }))
                     .named(tr!("Columns"));
                 if r.changed() {
                     set(app, f, "columns", json!(cols), true);
                 }
                 ui.label(text(Type::Label, tr!("Padding")));
-                if ui.add(egui::DragValue::new(&mut pad).range(0..=256).suffix(" px").speed(0.2)).named(tr!("Padding")).changed() {
+                if ui.add(Number::new(&mut pad).range(0..=256).suffix(" px").speed(0.2)).named(tr!("Padding")).changed() {
                     set(app, f, "padding", json!(pad), true);
                 }
             });
@@ -610,11 +604,11 @@ fn options(app: &mut App, ui: &mut egui::Ui, f: PublishFormat) {
             range_row(app, ui, f, p.audio.range);
             let rates = [22_050u32, 44_100, 48_000, 96_000];
             form_row(ui, FORM_LABEL_DIALOG, tr!("Sample rate"), |ui| {
-                egui::ComboBox::from_id_salt("publish_rate")
+                Combo::new("publish_rate")
                     .selected_text(text(Type::Data, format!("{} Hz", p.audio.rate)))
                     .show_ui(ui, |ui| {
                         for r in rates {
-                            if ui.selectable_label(p.audio.rate == r, text(Type::Data, format!("{r} Hz"))).clicked() {
+                            if ui.choice(p.audio.rate == r, text(Type::Data, format!("{r} Hz"))).clicked() {
                                 set(app, f, "rate", json!(r), false);
                             }
                         }
@@ -624,11 +618,11 @@ fn options(app: &mut App, ui: &mut egui::Ui, f: PublishFormat) {
             });
             form_row(ui, FORM_LABEL_DIALOG, tr!("Bit depth"), |ui| {
                 let name = |b: u32| if b == 32 { tr!("32-bit float").to_string() } else { tr!("{bits}-bit", bits = b) };
-                egui::ComboBox::from_id_salt("publish_bits")
+                Combo::new("publish_bits")
                     .selected_text(name(p.audio.bits))
                     .show_ui(ui, |ui| {
                         for b in [16u32, 24, 32] {
-                            if ui.selectable_label(p.audio.bits == b, name(b)).clicked() {
+                            if ui.choice(p.audio.bits == b, name(b)).clicked() {
                                 set(app, f, "bits", json!(b), false);
                             }
                         }
@@ -659,9 +653,8 @@ fn footer(app: &mut App, ui: &mut egui::Ui) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let key = app.keymap.primary("file.publish").map(crate::platform::shortcut_label).unwrap_or_default();
             let busy = app.publish.running();
-            let button = egui::Button::new(text(Type::Body, tr!("Publish")).strong().color(T.on_fill))
-                .fill(T.accent)
-                .min_size(egui::vec2(110.0, TARGET + 4.0));
+            let button =
+                Button::new(text(Type::Body, tr!("Publish")).strong().color(T.on_fill)).fill(T.accent).min_size(egui::vec2(110.0, TARGET + 4.0));
             let tip = crate::a11y::with_key(&trn!("Publish the {n} format that is on", "Publish the {n} formats that are on", on), Some(&key));
             if ui
                 .add_enabled(on > 0 && !busy, button)
@@ -682,15 +675,15 @@ fn presets_row(app: &mut App, ui: &mut egui::Ui) {
         let names: Vec<String> = app.prefs.publish_presets.keys().cloned().collect();
         let shown = app.publish.preset.clone().filter(|p| names.contains(p)).unwrap_or_else(|| tr!("Choose a preset").to_string());
         let mut chosen = None;
-        egui::ComboBox::from_id_salt("publish_preset")
+        Combo::new("publish_preset")
             .width(170.0)
             .selected_text(shown)
             .show_ui(ui, |ui| {
-                if ui.selectable_label(false, tr!("Default")).on_hover_text(tr!("The HTML page on, every other format off")).clicked() {
+                if ui.choice(false, tr!("Default")).on_hover_text(tr!("The HTML page on, every other format off")).clicked() {
                     chosen = Some((tr!("Default").to_string(), PublishProfile::default()));
                 }
                 for n in &names {
-                    if ui.selectable_label(app.publish.preset.as_deref() == Some(n.as_str()), n.as_str()).clicked() {
+                    if ui.choice(app.publish.preset.as_deref() == Some(n.as_str()), n.as_str()).clicked() {
                         chosen = app.prefs.publish_presets.get(n).map(|p| (n.clone(), p.clone()));
                     }
                 }
@@ -707,14 +700,14 @@ fn presets_row(app: &mut App, ui: &mut egui::Ui) {
         }
         let name_ok = !app.publish.preset_name.trim().is_empty();
         ui.add(
-            egui::TextEdit::singleline(&mut app.publish.preset_name)
+            Field::line(&mut app.publish.preset_name)
                 .desired_width(130.0)
                 .char_limit(crate::prefs::MAX_PRESET_NAME)
                 .hint_text(tr!("New preset name")),
         )
         .set_name(tr!("New preset name"));
         if ui
-            .add_enabled(name_ok, egui::Button::new(tr!("Save Preset")))
+            .add_enabled(name_ok, Button::new(tr!("Save Preset")))
             .on_hover_text(tr!("Keep these settings as a preset you can apply to any document"))
             .clicked()
         {
@@ -724,16 +717,16 @@ fn presets_row(app: &mut App, ui: &mut egui::Ui) {
         if let Some(n) = current {
             if app.publish.confirm_delete {
                 if ui
-                    .add(egui::Button::new(text(Type::Body, tr!("Delete “{name}”", name = n)).color(T.on_fill)).fill(T.danger))
+                    .add(Button::new(text(Type::Body, tr!("Delete “{name}”", name = n)).color(T.on_fill)).fill(T.danger))
                     .on_hover_text(tr!("Deleting a preset can't be undone"))
                     .clicked()
                 {
                     delete_preset(app, &n);
                 }
-                if ui.button(tr!("Keep")).clicked() {
+                if ui.press(tr!("Keep")).clicked() {
                     app.publish.confirm_delete = false;
                 }
-            } else if ui.button(tr!("Delete Preset")).on_hover_text(tr!("Delete the preset “{name}” (asks once more)", name = n)).clicked() {
+            } else if ui.press(tr!("Delete Preset")).on_hover_text(tr!("Delete the preset “{name}” (asks once more)", name = n)).clicked() {
                 app.publish.confirm_delete = true;
             }
         }
@@ -817,7 +810,7 @@ fn progress_window(app: &mut App, ctx: &egui::Context) {
                 if running {
                     let cancelling = app.publish.job.as_ref().is_some_and(|j| j.control.cancelled());
                     if ui
-                        .add_enabled(!cancelling, egui::Button::new(tr!("Cancel")).min_size(egui::vec2(96.0, TARGET)))
+                        .add_enabled(!cancelling, Button::new(tr!("Cancel")).min_size(egui::vec2(96.0, TARGET)))
                         .on_hover_text(tr!("Stop after the frame being made; formats not started don't run"))
                         .clicked()
                     {
@@ -827,10 +820,10 @@ fn progress_window(app: &mut App, ctx: &egui::Context) {
                         ui.label(text(Type::Caption, tr!("Stopping…")));
                     }
                 } else {
-                    if ui.add(egui::Button::new(tr!("Close")).min_size(egui::vec2(96.0, TARGET))).clicked() {
+                    if ui.add(Button::new(tr!("Close")).min_size(egui::vec2(96.0, TARGET))).clicked() {
                         app.publish.report = None;
                     }
-                    if ui.button(tr!("Publish Settings…")).clicked() {
+                    if ui.press(tr!("Publish Settings…")).clicked() {
                         open_settings_from_report(app);
                     }
                 }
@@ -899,7 +892,7 @@ fn job_rows(ui: &mut egui::Ui, job: &Job) {
 
 /// The report: each format's outcome, and what its exporter left out, skipped or why it failed.
 fn report_rows(ui: &mut egui::Ui, r: &Report) {
-    egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
+    Area::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
         for o in &r.outcomes {
             ui.horizontal(|ui| {
                 ui.set_min_height(TARGET);

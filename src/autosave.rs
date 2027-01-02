@@ -12,6 +12,7 @@
 
 use crate::a11y::Named;
 use crate::app::App;
+use crate::own::Button;
 use crate::prefs::Prefs;
 use crate::theme::{T, Type, text};
 #[cfg(target_arch = "wasm32")]
@@ -429,17 +430,15 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if confirm.as_deref() == Some(e.session.as_str()) {
-                                let discard =
-                                    egui::Button::new(text(Type::Body, tr!("Discard")).color(T.on_fill).strong()).fill(T.danger).min_size(btn);
+                                let discard = Button::new(text(Type::Body, tr!("Discard")).color(T.on_fill).strong()).fill(T.danger).min_size(btn);
                                 if ui.add(discard).clicked() {
                                     act = Some(Act::Discard(e.session.clone()));
                                 }
-                                if ui.add(egui::Button::new(tr!("Keep")).min_size(btn)).clicked() {
+                                if ui.add(Button::new(tr!("Keep")).min_size(btn)).clicked() {
                                     act = Some(Act::KeepIt);
                                 }
                             } else {
-                                let restore =
-                                    egui::Button::new(text(Type::Body, tr!("Restore")).color(T.on_fill).strong()).fill(T.accent).min_size(btn);
+                                let restore = Button::new(text(Type::Body, tr!("Restore")).color(T.on_fill).strong()).fill(T.accent).min_size(btn);
                                 if ui
                                     .add(restore)
                                     .named(&tr!("Restore {name}", name = e.meta.name))
@@ -449,7 +448,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                                     act = Some(Act::Restore(e.session.clone()));
                                 }
                                 if ui
-                                    .add(egui::Button::new(tr!("Discard…")).min_size(btn))
+                                    .add(Button::new(tr!("Discard…")).min_size(btn))
                                     .named(&tr!("Discard {name}…", name = e.meta.name))
                                     .on_hover_text(tr!("Delete this autosaved copy"))
                                     .clicked()
@@ -467,7 +466,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(tr!("Later")).min_size(btn)).clicked() {
+                if ui.add(Button::new(tr!("Later")).min_size(btn)).clicked() {
                     act = Some(Act::Later);
                 }
                 ui.label(text(Type::Caption, tr!("Later keeps them: File › Recover Autosaved Documents… brings this back.")));

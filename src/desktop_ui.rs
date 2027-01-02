@@ -6,6 +6,7 @@
 //! `desktop.*` commands, so the CLI and MCP can do the same.
 
 use crate::app::App;
+use crate::own::{Button, Controls as _};
 use crate::theme::{T, Type, text};
 use serde_json::json;
 use std::path::PathBuf;
@@ -125,11 +126,11 @@ pub fn offer(app: &mut App, ctx: &egui::Context) {
             ui.add(egui::Label::new(text(Type::Caption, tr!("Start it from the menu like any app, and open .ani, .fla and .xfl files by double-clicking them. Only your own data folder changes; Preferences › About removes it again."))).wrap());
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let add = egui::Button::new(text(Type::Body, tr!("Add to Menu")).color(T.on_fill).strong()).fill(T.accent).min_size(egui::vec2(110.0, crate::theme::TARGET));
+                let add = Button::new(text(Type::Body, tr!("Add to Menu")).color(T.on_fill).strong()).fill(T.accent).min_size(egui::vec2(110.0, crate::theme::TARGET));
                 if ui.add(add).clicked() {
                     act = Some(true);
                 }
-                if ui.add(egui::Button::new(text(Type::Body, tr!("Not Now"))).min_size(egui::vec2(90.0, crate::theme::TARGET))).clicked() {
+                if ui.add(Button::new(text(Type::Body, tr!("Not Now"))).min_size(egui::vec2(90.0, crate::theme::TARGET))).clicked() {
                     act = Some(false);
                 }
             });
@@ -202,7 +203,7 @@ pub fn about(app: &App, ui: &mut egui::Ui, label_w: f32) -> Option<Act> {
         let Some(dir) = dir else { continue };
         form_row(ui, label_w, crate::i18n::t(name), |ui| {
             let there = dir.exists();
-            if ui.add_enabled(there, egui::Button::new(text(Type::Body, tr!("Open")))).on_disabled_hover_text(tr!("Not made yet")).clicked() {
+            if ui.add_enabled(there, Button::new(text(Type::Body, tr!("Open")))).on_disabled_hover_text(tr!("Not made yet")).clicked() {
                 act = Some(Act::Open(dir.clone()));
             }
             ui.add(egui::Label::new(text(Type::Path, dir.display().to_string()).color(if there { T.text } else { T.text_faint })).wrap());
@@ -228,11 +229,11 @@ pub fn about(app: &App, ui: &mut egui::Ui, label_w: f32) -> Option<Act> {
                 ui.add(egui::Label::new(text(Type::Body, state)).wrap());
                 ui.horizontal(|ui| {
                     if let Some((label, a)) = button
-                        && ui.button(text(Type::Body, label)).clicked()
+                        && ui.press(text(Type::Body, label)).clicked()
                     {
                         act = Some(a);
                     }
-                    if matches!(d.entry, Entry::Other(..)) && ui.button(text(Type::Body, tr!("Remove"))).clicked() {
+                    if matches!(d.entry, Entry::Other(..)) && ui.press(text(Type::Body, tr!("Remove"))).clicked() {
                         act = Some(Act::Remove);
                     }
                 });

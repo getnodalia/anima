@@ -1,16 +1,15 @@
-//! Templates in the window (ADR 0065): the Templates row of the start screen (the built-in
-//! templates and the user's own, each with its picture), which File › New from Template opens
-//! on, and the File › Save as Template dialog. The commands do the work
+//! Templates in the window (ADR 0065): the start screen's Templates shelf (the user's own and
+//! the built-in ones, each with its picture), which File › New from Template opens on, and the File › Save as Template dialog. The commands do the work
 //! (`file.new_from_template`, `file.save_as_template`, `file.delete_template`); the user's
 //! templates live in the settings folder (`platform::templates_dir`).
 
-use crate::a11y::{self, Named};
+use crate::a11y::Named;
 use crate::app::App;
-use crate::icons::{self, Icon};
+use crate::own::{Button, Controls as _, Field};
 use crate::theme::{FORM_LABEL_DOCK, T, Type, form_row, text};
 use anima_engine::cmds_template::{self, UserTemplate};
 use anima_engine::doc::templates::{TEMPLATES, Template};
-use egui::{Align2, Rect, Role, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use egui::{Align2, Stroke, StrokeKind, Vec2};
 use serde_json::json;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -62,9 +61,6 @@ pub fn folder(app: &App) -> Option<PathBuf> {
 fn t(s: &'static str) -> &'static str {
     if TEXTS.contains(&s) { crate::i18n::t(s) } else { s }
 }
-
-/// A tile's picture size.
-const THUMB: Vec2 = Vec2::new(168.0, 95.0);
 
 /// What the window keeps for templates between frames.
 #[derive(Default)]
@@ -130,99 +126,41 @@ impl Templates {
     }
 }
 
-/// A template's tile: its picture, name, and category with size. `None` size: unknown.
-fn tile(ui: &mut egui::Ui, tex: Option<egui::TextureHandle>, name: &str, note: &str, size: Option<String>, tip: &str) -> egui::Response {
-    ui.vertical(|ui| {
-        ui.set_width(THUMB.x);
-        ui.spacing_mut().item_spacing.y = 2.0;
-        let (r, resp) = ui.allocate_exact_size(THUMB, Sense::click());
-        a11y::control(ui, &resp, Role::Button, &tr!("New from template {name}", name = name), None);
-        let hot = resp.hovered() || resp.has_focus();
-        let p = ui.painter();
-        p.rect_filled(r, T.rc(), T.panel_alt);
-        match tex {
-            Some(tex) => {
-                let s = tex.size_vec2();
-                let fit = ((r.width() - 8.0) / s.x.max(1.0)).min((r.height() - 8.0) / s.y.max(1.0));
-                p.image(
-                    tex.id(),
-                    Rect::from_center_size(r.center(), s * fit),
-                    Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                    egui::Color32::WHITE,
-                );
-            }
-            None => icons::paint(p, Rect::from_center_size(r.center(), vec2(28.0, 28.0)), Icon::Image, T.text_faint),
-        }
-        p.rect_stroke(r, T.rc(), Stroke::new(if hot { 1.5 } else { 1.0 }, if hot { T.accent } else { T.border }), StrokeKind::Inside);
-        a11y::focus_ring(ui, &resp);
-        ui.add(egui::Label::new(text(Type::Body, name)).truncate());
-        ui.horizontal(|ui| {
-            ui.add(egui::Label::new(text(Type::Caption, note).color(T.text_dim)).truncate());
-            if let Some(size) = size {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(text(Type::DataSmall, size).color(T.text_dim)));
-            }
-        });
-        resp.on_hover_text(tip)
-    })
-    .inner
+/// One template as the start screen's tray shows it.
+pub struct Card {
+    pub title: String,
+    pub category: String,
+    pub picture: Option<(egui::TextureId, Vec2)>,
+    /// What picking it runs `file.new_from_template` with.
+    pub params: serde_json::Value,
+    /// What deleting it runs `file.delete_template` with: only the user's own have it.
+    pub delete: Option<serde_json::Value>,
 }
 
-/// The Templates row of the start screen. Returns the heading's rect (File › New from Template
-/// scrolls to it).
-pub fn section(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context) -> Rect {
-    let head = ui.label(text(Type::Heading, tr!("Templates"))).rect;
-    ui.add_space(6.0);
-    let mut act: Option<(&'static str, serde_json::Value)> = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-        for t in &TEMPLATES {
-            let d = (t.build)();
-            let size = format!("{} × {}", d.stage.width, d.stage.height);
-            let tex = app.templates.builtin(ctx, t);
-            let tip = tr!("{description} · {fps} fps", description = self::t(t.description), fps = d.stage.fps);
-            if tile(ui, tex, self::t(t.name), self::t(t.category), Some(size), &tip).clicked() {
-                act = Some(("file.new_from_template", json!({"template": t.id})));
-            }
-        }
-    });
-    ui.add_space(12.0);
-    ui.label(text(Type::Label, tr!("My templates")));
-    ui.add_space(4.0);
-    let user = app.templates.user.clone();
-    if user.is_empty() {
-        let hint = if folder(app).is_some() {
-            tr!("File › Save as Template keeps the open document here, with a picture, to start from again.")
-        } else {
-            tr!("Your own templates are kept in a folder on your computer: save them in the desktop app.")
-        };
-        ui.label(text(Type::Caption, hint));
-    } else {
-        let folder = folder(app);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-            for t in &user {
-                ui.vertical(|ui| {
-                    let tex = app.templates.user_picture(ctx, t);
-                    if tile(ui, tex, &t.name, &t.category, None, &t.path.display().to_string()).clicked() {
-                        act = Some(("file.new_from_template", json!({"path": t.path.display().to_string()})));
-                    }
-                    if let Some(f) = &folder
-                        && ui
-                            .small_button(tr!("Delete"))
-                            .named(&tr!("Delete template {name}", name = t.name))
-                            .on_hover_text(tr!("Delete this template and its picture (asks first)"))
-                            .clicked()
-                    {
-                        act = Some(("file.delete_template", json!({"folder": f.display().to_string(), "category": t.category, "name": t.name})));
-                    }
-                });
-            }
+/// The templates, the user's own first, then the built-in ones.
+pub fn cards(app: &mut App, ctx: &egui::Context) -> Vec<Card> {
+    let folder = folder(app);
+    let picture = |tex: Option<egui::TextureHandle>| tex.map(|t| (t.id(), t.size_vec2()));
+    let mut out = Vec::new();
+    for u in app.templates.user.clone() {
+        out.push(Card {
+            title: u.name.clone(),
+            category: u.category.clone(),
+            picture: picture(app.templates.user_picture(ctx, &u)),
+            params: json!({"path": u.path.display().to_string()}),
+            delete: folder.as_ref().map(|f| json!({"folder": f.display().to_string(), "category": u.category, "name": u.name})),
         });
     }
-    if let Some((id, params)) = act {
-        app.request(id, params);
+    for b in &TEMPLATES {
+        out.push(Card {
+            title: self::t(b.name).to_string(),
+            category: self::t(b.category).to_string(),
+            picture: picture(app.templates.builtin(ctx, b)),
+            params: json!({"template": b.id}),
+            delete: None,
+        });
     }
-    head
+    out
 }
 
 /// File › Save as Template: the dialog, with the open document's picture, a name and a
@@ -292,7 +230,7 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(6.0);
             }
             form_row(ui, FORM_LABEL_DOCK, tr!("Name"), |ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Template name"));
+                let r = ui.add(Field::line(&mut d.name).desired_width(f32::INFINITY)).named(tr!("Template name"));
                 if d.focus {
                     r.request_focus();
                     d.focus = false;
@@ -302,16 +240,12 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
                 }
             });
             form_row(ui, FORM_LABEL_DOCK, tr!("Category"), |ui| {
-                ui.add(egui::TextEdit::singleline(&mut d.category).desired_width(f32::INFINITY)).named(tr!("Template category"));
+                ui.add(Field::line(&mut d.category).desired_width(f32::INFINITY)).named(tr!("Template category"));
             });
             ui.horizontal_wrapped(|ui| {
                 ui.add_space(FORM_LABEL_DOCK);
                 for c in &cats {
-                    if ui
-                        .selectable_label(d.category.trim().eq_ignore_ascii_case(c), c.as_str())
-                        .on_hover_text(tr!("Save it in this category"))
-                        .clicked()
-                    {
+                    if ui.choice(d.category.trim().eq_ignore_ascii_case(c), c.as_str()).on_hover_text(tr!("Save it in this category")).clicked() {
                         d.category = c.clone();
                     }
                 }
@@ -332,10 +266,10 @@ pub fn save_window(app: &mut App, ctx: &egui::Context) {
             ui.label(text(Type::Caption, tr!("The template keeps the document as it is now. The open document doesn't change.")));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.add_enabled(target.is_ok(), egui::Button::new(tr!("Save Template"))).clicked() {
+                if ui.add_enabled(target.is_ok(), Button::new(tr!("Save Template"))).clicked() {
                     submit = true;
                 }
-                if ui.button(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.press(tr!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     cancel = true;
                 }
             });
@@ -397,6 +331,7 @@ pub fn sample_user(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::{Rect, vec2};
 
     #[test]
     fn every_built_in_templates_text_is_in_the_catalog_list() {
@@ -421,7 +356,7 @@ mod tests {
         app.run("draw.rect", json!({"x": 0, "y": 0, "w": 10, "h": 10}));
         app.request("file.new_from_template", json!({"template": "storyboard"}));
         assert!(app.confirm.is_some());
-        // The section draws every built-in template with its picture.
+        // The start screen reads every built-in template's picture.
         app.confirm = None;
         crate::start::open(&mut app);
         sample_user(&mut app);

@@ -12,6 +12,7 @@
 use crate::a11y::{self, Named};
 use crate::app::App;
 use crate::icons::{self, Icon};
+use crate::own::{Button, Controls as _, Field};
 use crate::theme::{T, TARGET, Type, text, to_color32};
 use anima_engine::doc::{ElementKind, Paint, Rgba, SwatchPaint, ramp_at};
 use egui::{Id, Key, Painter, Rect, Response, Role, Sense, Stroke, StrokeKind, pos2, vec2};
@@ -48,7 +49,7 @@ pub fn target_toggle(app: &mut App, ui: &mut egui::Ui) {
             (ColourTarget::Stroke, tr!("Stroke"), tr!("Swatch clicks set the stroke colour (gradients still go to the fill)")),
             (ColourTarget::Fill, tr!("Fill"), tr!("Swatch clicks set the fill: a colour or a gradient")),
         ] {
-            if ui.selectable_label(app.colour_target == t, label).on_hover_text(tip).clicked() {
+            if ui.choice(app.colour_target == t, label).on_hover_text(tip).clicked() {
                 app.colour_target = t;
             }
         }
@@ -217,26 +218,26 @@ fn delete(app: &mut App, i: usize) {
 
 /// The panel menu: files and whole-set actions.
 fn menu(app: &mut App, ui: &mut egui::Ui) {
-    if ui.button(tr!("Add Swatch")).clicked() {
+    if ui.press(tr!("Add Swatch")).clicked() {
         add_current(app);
     }
     ui.separator();
-    if ui.button(tr!("Import Swatches…")).on_hover_text(tr!("Add the swatches in a swatch file (.json) or a GIMP palette (.gpl)")).clicked() {
+    if ui.press(tr!("Import Swatches…")).on_hover_text(tr!("Add the swatches in a swatch file (.json) or a GIMP palette (.gpl)")).clicked() {
         app.invoke("swatch.import");
     }
     if ui
-        .add_enabled(!app.s.doc.swatches.is_empty(), egui::Button::new(tr!("Export Swatches…")))
+        .add_enabled(!app.s.doc.swatches.is_empty(), Button::new(tr!("Export Swatches…")))
         .on_hover_text(tr!("Save these swatches as a swatch file (.json) for other documents"))
         .clicked()
     {
         app.invoke("swatch.export");
     }
     ui.separator();
-    if ui.button(tr!("Load Default Swatches")).on_hover_text(tr!("Replace these swatches with a new document's set")).clicked() {
+    if ui.press(tr!("Load Default Swatches")).on_hover_text(tr!("Replace these swatches with a new document's set")).clicked() {
         app.request("swatch.reset", json!({}));
         app.swatch_sel = None;
     }
-    if ui.button(tr!("Clear Swatches")).on_hover_text(tr!("Remove every swatch but black and white")).clicked() {
+    if ui.press(tr!("Clear Swatches")).on_hover_text(tr!("Remove every swatch but black and white")).clicked() {
         app.request("swatch.clear", json!({}));
         app.swatch_sel = None;
     }
@@ -335,22 +336,22 @@ fn grid(app: &mut App, ui: &mut egui::Ui) {
         });
         resp.context_menu(|ui| {
             app.swatch_sel = Some(i);
-            if ui.button(tr!("Apply to Fill")).clicked() {
+            if ui.press(tr!("Apply to Fill")).clicked() {
                 app.run("swatch.apply", json!({"index": i, "target": "fill"}));
                 ui.close();
             }
             let solid = !sw.paint.is_gradient();
-            let r = ui.add_enabled(solid, egui::Button::new(tr!("Apply to Stroke")));
+            let r = ui.add_enabled(solid, Button::new(tr!("Apply to Stroke")));
             if r.on_disabled_hover_text(tr!("Strokes are one colour")).clicked() {
                 app.run("swatch.apply", json!({"index": i, "target": "stroke"}));
                 ui.close();
             }
             ui.separator();
-            if ui.button(tr!("Duplicate Swatch")).clicked() {
+            if ui.press(tr!("Duplicate Swatch")).clicked() {
                 act = Some(Act::Duplicate(i));
                 ui.close();
             }
-            if ui.button(tr!("Delete Swatch")).clicked() {
+            if ui.press(tr!("Delete Swatch")).clicked() {
                 act = Some(Act::Remove(i));
                 ui.close();
             }
@@ -403,7 +404,7 @@ fn name_field(app: &mut App, ui: &mut egui::Ui, i: usize, current: &str) {
         ui.label(tr!("Name"));
         let r = ui
             .add(
-                egui::TextEdit::singleline(&mut s)
+                Field::line(&mut s)
                     .desired_width(crate::theme::fit(ui, 140.0))
                     .char_limit(anima_engine::doc::swatch::MAX_SWATCH_NAME)
                     .hint_text(tr!("no name")),
