@@ -57,6 +57,11 @@ scripts and agents can run too.
   </tr>
 </table>
 
+<p align="center">
+  <img src="docs/guide/images/start-screen.png" width="100%" alt="Ánima Home showing HD, Full HD, square, vertical and custom sizes above recent animations and templates">
+  <br><sub>Choose a canvas by its proportions or pick up a recent animation from its preview.</sub>
+</p>
+
 ## What it does
 
 - **Drawing.** Selection and Subselection with Bézier anchors and handles, Pen, Pencil with curve
