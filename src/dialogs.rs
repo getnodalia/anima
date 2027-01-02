@@ -351,7 +351,8 @@ fn palette(app: &mut App, ctx: &egui::Context) {
     p.help = matches.get(selected).and_then(|(_, e, _)| e.help());
     egui::Area::new(egui::Id::unique("palette")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_TOP, [0.0, 70.0]).show(ctx, |ui| {
         egui::Frame::popup(ui.style()).fill(T.panel_alt).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            ui.set_width(560.0);
+            let room = crate::windows::work_area(ctx);
+            ui.set_width((room.width() - 56.0).clamp(220.0, 560.0));
             let r = ui
                 .add(
                     Field::line(&mut p.query)
@@ -365,24 +366,31 @@ fn palette(app: &mut App, ctx: &egui::Context) {
                 p.selected = 0;
             }
             ui.add_space(6.0);
-            if matches.is_empty() {
-                ui.label(text(Type::Caption, tr!("No matching commands")));
-            }
-            for (i, (_, e, key)) in matches.iter().enumerate() {
-                let sel = i == selected;
-                let resp = ui
-                    .horizontal(|ui| {
-                        let lab = ui.choice(sel, e.title(true));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(text(Type::Key, crate::platform::shortcut_label(key)));
-                        });
-                        lab
-                    })
-                    .inner;
-                if resp.clicked() {
-                    run = Some(e.clone());
+            let height = (room.height() - 188.0).clamp(72.0, 360.0);
+            let area = Area::vertical().id_salt("command-results").max_height(height).min_scrolled_height(height);
+            area.auto_shrink([false, false]).show(ui, |ui| {
+                if matches.is_empty() {
+                    ui.label(text(Type::Caption, tr!("No matching commands")));
                 }
-            }
+                for (i, (_, e, key)) in matches.iter().enumerate() {
+                    let sel = i == selected;
+                    let resp = ui
+                        .horizontal(|ui| {
+                            let lab = ui.choice(sel, e.title(true));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.label(text(Type::Key, crate::platform::shortcut_label(key)));
+                            });
+                            lab
+                        })
+                        .inner;
+                    if sel && (up || down || r.changed()) {
+                        resp.scroll_to_me(None);
+                    }
+                    if resp.clicked() {
+                        run = Some(e.clone());
+                    }
+                }
+            });
             ui.add_space(4.0);
             ui.label(text(Type::Caption, tr!("Up/Down choose · Enter run · Esc close")));
         });
@@ -448,6 +456,102 @@ fn font_picker(ui: &mut egui::Ui, id: &str, name: &str, current: &FontChoice, fa
     picked
 }
 
+fn preference_icon(id: &str) -> &'static str {
+    match id {
+        "prefs_appearance" => "palette",
+        "prefs_stage" => "artboard",
+        "prefs_timeline" => "timeline",
+        "prefs_sound" => "volume",
+        "prefs_test_movie" => "play",
+        "prefs_startup" => "home",
+        "prefs_files" => "folder",
+        "prefs_safety" => "shield",
+        "prefs_assistant" => "sparkle",
+        "prefs_about" => "info",
+        _ => "properties",
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn preference_pages_have_system_icons() {
+    for id in preference_pages().into_iter().map(|(id, _)| id) {
+        let name = preference_icon(id);
+        assert_ne!(name, "properties", "{id}");
+        assert!(nodalia_theme::icons::get(name).is_some(), "{name}");
+    }
+}
+
+fn preference_pages() -> Vec<(&'static str, String)> {
+    vec![
+        ("prefs_appearance", tr!("Appearance").to_string()),
+        ("prefs_stage", tr!("Stage").to_string()),
+        ("prefs_timeline", tr!("Timeline").to_string()),
+        ("prefs_sound", tr!("Sound").to_string()),
+        ("prefs_test_movie", tr!("Test Movie").to_string()),
+        ("prefs_startup", tr!("Startup").to_string()),
+        ("prefs_files", tr!("Files").to_string()),
+        ("prefs_safety", tr!("Safety").to_string()),
+        #[cfg(not(target_arch = "wasm32"))]
+        ("prefs_assistant", crate::assistant::name().to_string()),
+        ("prefs_about", tr!("About").to_string()),
+    ]
+}
+
+fn preference_size(room: egui::Rect) -> egui::Vec2 {
+    egui::vec2((room.width() - 48.0).clamp(280.0, 780.0), (room.height() - 156.0).clamp(96.0, 480.0))
+}
+
+#[cfg(test)]
+#[test]
+fn preference_frame_fits_short_and_large_work_areas() {
+    for (w, h) in [(360.0, 280.0), (640.0, 400.0), (1280.0, 720.0), (1920.0, 1080.0)] {
+        let size = preference_size(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h)));
+        assert!(size.x <= w - 48.0 && size.y <= h - 156.0);
+        assert!(size.x <= 780.0 && size.y <= 480.0);
+    }
+}
+
+/// Reserve the whole frame before drawing the controls. Neither a long translation nor a
+/// different number of rows can change the bounds used by the header and footer.
+fn preference_body(ui: &mut egui::Ui, size: egui::Vec2, to_about: bool, show: impl FnOnce(&mut egui::Ui, &str)) {
+    let pages = preference_pages();
+    let key = egui::Id::unique("anima-preference-page");
+    let mut selected = ui.ctx().data(|d| d.get_temp::<usize>(key)).unwrap_or_default().min(pages.len() - 1);
+    if to_about {
+        selected = pages.len() - 1;
+    }
+    let look = crate::theme::creator();
+    let (frame, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let mut nav = frame;
+    nav.max.x = nav.left() + (size.x * 0.26).clamp(112.0, 194.0);
+    let mut fields = frame;
+    fields.min.x = nav.right() + 16.0;
+    let mut rail = ui.new_child(egui::UiBuilder::new().max_rect(nav));
+    rail.set_clip_rect(nav.intersect(ui.clip_rect()));
+    Area::vertical().id_salt("prefs-rail").auto_shrink([false, false]).show(&mut rail, |ui| {
+        for (index, (id, label)) in pages.iter().enumerate() {
+            let item = nodalia_theme::creator::home_row(ui, &look, preference_icon(id), label, index == selected);
+            if to_about && index == selected {
+                item.scroll_to_me(Some(egui::Align::Center));
+            }
+            if item.on_hover_text(label).clicked() {
+                selected = index;
+            }
+        }
+    });
+    ui.ctx().data_mut(|d| d.insert_temp(key, selected));
+    let (id, title) = &pages[selected];
+    let mut body = ui.new_child(egui::UiBuilder::new().max_rect(fields));
+    body.set_clip_rect(fields.intersect(ui.clip_rect()));
+    Area::both().id_salt(("prefs-content", *id)).auto_shrink([false, false]).show(&mut body, |ui| {
+        ui.set_width((fields.width() - 16.0).max(500.0));
+        ui.label(text(Type::Heading, title));
+        ui.separator();
+        show(ui, id);
+    });
+}
+
 fn preferences(app: &mut App, ctx: &egui::Context) {
     if !app.show_prefs {
         return;
@@ -460,6 +564,8 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
     let mut about_act: Option<crate::desktop_ui::Act> = None;
     let to_about = std::mem::take(&mut app.prefs_to_about);
     let title = if crate::platform::OS == crate::platform::Os::Mac { tr!("Settings") } else { tr!("Preferences") };
+    let room = crate::windows::work_area(ctx);
+    let size = preference_size(room);
     let shown = crate::windows::new(ctx, title)
         // An id of its own: the window keeps its place when the language changes.
         .id(egui::Id::unique("prefs_window"))
@@ -468,23 +574,22 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
         .collapsible(false)
         .resizable(false)
         .pivot(egui::Align2::CENTER_CENTER)
-        .default_pos(ctx.content_rect().center())
-        .default_width(560.0)
+        .default_pos(room.center())
+        .default_width(size.x)
         .show(ctx, |ui| {
+            ui.set_width(size.x);
             if crate::theme::dialog_header(ui, Some(title)) {
                 open = false;
             }
-            // Taller than small windows: the sections scroll, the footer stays.
-            let max_h = (ctx.content_rect().height() - 160.0).max(200.0);
-            Area::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+            preference_body(ui, size, to_about, |ui, page| {
                 // A two-column form: labels in a fixed left column, controls and the notes that
                 // explain them in the right one.
-                use crate::theme::{FORM_LABEL_DIALOG as LW, Section, form_note, form_row, section};
+                use crate::theme::{FORM_LABEL_DIALOG as LW, form_note, form_row};
                 // Under a radio button or checkbox, notes line up with its text, not its box.
                 // (`form_note` adds one item spacing after its indent, like a row's label column.)
                 let toggle_indent = (ui.spacing().icon_width + ui.spacing().icon_spacing - ui.spacing().item_spacing.x).max(0.0);
 
-                section(ui, "prefs_appearance", Section::Rule, tr!("Appearance"), None, |ui| {
+                if page == "prefs_appearance" {
                     // The interface language (ADR 0040): first, so someone who can't read the
                     // current one finds it at the top. Each language is named in itself.
                     form_row(ui, LW, tr!("Language"), |ui| {
@@ -589,9 +694,9 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             p.ui_scale = pct / 100.0;
                         }
                     });
-                });
+                }
 
-                section(ui, "prefs_stage", Section::Rule, tr!("Stage"), None, |ui| {
+                if page == "prefs_stage" {
                     form_row(ui, LW, tr!("Rendering"), |ui| {
                         ui.vertical(|ui| {
                             for (mode, name, tip) in RenderMode::ALL {
@@ -649,19 +754,19 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             form_note(ui, LW, text(Type::Path, log.display().to_string()));
                         }
                     }
-                });
+                }
 
-                section(ui, "prefs_timeline", Section::Rule, tr!("Timeline"), None, |ui| {
+                if page == "prefs_timeline" {
                     form_row(ui, LW, tr!("Extra start gap"), |ui| {
                         with_type(ui, Type::Data, |ui| {
                             ui.add(Number::new(&mut p.timeline_start_gap).range(crate::prefs::GAP_RANGE).speed(0.5).max_decimals(0).suffix(" pt")).set_name(tr!("Extra start gap"));
                         });
                     });
                     form_note(ui, LW, text(Type::Caption, tr!("The timeline always leaves room before frame 1 for the playhead; this adds more. It stays the same at every zoom.")));
-                });
+                }
 
                 // Sound while you work (ADR 0095): the listener's, never the document's.
-                section(ui, "prefs_sound", Section::Rule, tr!("Sound"), None, |ui| {
+                if page == "prefs_sound" {
                     form_row(ui, LW, tr!("Playback volume"), |ui| {
                         let mut pct = (p.sound_volume * 100.0).round();
                         if crate::a11y::slider(ui, &mut pct, 0.0..=100.0, tr!("Playback volume"), crate::a11y::SliderLook { suffix: " %", max_decimals: Some(0), step: Some(1.0), logarithmic: false, height: None }).changed() {
@@ -675,10 +780,10 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             form_note(ui, toggle_indent, text(Type::Caption, tr!("Dragging the playhead plays a short slice of the stream sounds under it. Volume and mute are for playback only: exports keep their sound.")));
                         });
                     });
-                });
+                }
 
                 // Test Movie in a window of its own, or inside the editor (ADR 0062).
-                section(ui, "prefs_test_movie", Section::Rule, tr!("Test Movie"), None, |ui| {
+                if page == "prefs_test_movie" {
                     form_row(ui, LW, tr!("Window"), |ui| {
                         ui.vertical(|ui| {
                             crate::theme::checkbox(ui, &mut p.test_movie_window, text(Type::Body, tr!("Play Test Movie in a window of its own")));
@@ -692,9 +797,9 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             }
                         });
                     });
-                });
+                }
 
-                section(ui, "prefs_startup", Section::Rule, tr!("Startup"), None, |ui| {
+                if page == "prefs_startup" {
                     form_row(ui, LW, tr!("Startup"), |ui| {
                         ui.vertical(|ui| {
                             crate::theme::checkbox(ui, &mut p.start_screen, text(Type::Body, tr!("Show the start screen")));
@@ -707,9 +812,9 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                             form_note(ui, toggle_indent, text(Type::Caption, tr!("A change takes effect the next time Ánima starts.")));
                         });
                     });
-                });
+                }
 
-                section(ui, "prefs_files", Section::Rule, tr!("Files"), None, |ui| {
+                if page == "prefs_files" {
                     form_row(ui, LW, tr!("File dialogs"), |ui| {
                         ui.vertical(|ui| {
                             crate::theme::checkbox(ui, &mut p.native_dialogs, text(Type::Body, tr!("Use the system's open and save dialogs")));
@@ -745,9 +850,9 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                         });
                         form_note(ui, LW, text(Type::Caption, tr!("Whichever comes first. 0 changes: by time only. Copies are written in the background, so drawing never waits.")));
                     });
-                });
+                }
 
-                section(ui, "prefs_safety", Section::Rule, tr!("Safety"), None, |ui| {
+                if page == "prefs_safety" {
                     form_row(ui, LW, tr!("Confirmations"), |ui| {
                         let n = app.skip_confirm.len();
                         if ui.add_enabled(n > 0, Button::new(text(Type::Body, tr!("Show all again")))).clicked() {
@@ -755,21 +860,15 @@ fn preferences(app: &mut App, ctx: &egui::Context) {
                         }
                         ui.label(text(Type::Caption, trn!("{n} silenced this session", "{n} silenced this session", n)));
                     });
-                });
-
-                // Where this copy keeps its things, portable or installed, and an AppImage's
-                // applications menu entry (ADR 0094).
-                #[cfg(not(target_arch = "wasm32"))]
-                section(ui, "prefs_assistant", Section::Rule, &crate::assistant::name(), None, |ui| {
-                    crate::assistant::preferences(&mut app.assistant, ui);
-                });
-                let (head, _) = crate::theme::section_with_header(ui, "prefs_about", Section::Rule, tr!("About"), None, |ui| {
-                    about_act = crate::desktop_ui::about(app, ui, LW);
-                });
-                if to_about {
-                    head.scroll_to_me(Some(egui::Align::TOP));
                 }
 
+                #[cfg(not(target_arch = "wasm32"))]
+                if page == "prefs_assistant" {
+                    crate::assistant::preferences(&mut app.assistant, ui);
+                }
+                if page == "prefs_about" {
+                    about_act = crate::desktop_ui::about(app, ui, LW);
+                }
             });
             ui.separator();
             ui.label(text(Type::Caption, tr!("{os} · settings stored in {place}", os = crate::platform::OS.name(), place = crate::platform::settings_place())));

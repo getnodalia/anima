@@ -44,6 +44,8 @@ scripts and agents can run too.
 > **Ánima is at an early stage.** Expect rough edges, and keep a copy of work that matters.
 > [docs/roadmap.md](docs/roadmap.md) has the honest status, area by area.
 
+[**Ánima 0.12.0**](docs/release-notes/v0.12.0.md) · Preferences remembers where you were in each of its ten sections. In the command palette, use the arrow keys to move through results without losing sight of the search field.
+
 ## Screenshots
 
 <table>
