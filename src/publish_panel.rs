@@ -312,21 +312,35 @@ fn settings_window(app: &mut App, ctx: &egui::Context) {
         return;
     }
     let mut open = true;
-    let at = ctx.content_rect().center() - egui::vec2(330.0, 260.0);
+    let room = crate::windows::work_area(ctx);
+    let width = (room.width() - 64.0).clamp(280.0, 860.0);
+    let height = (room.height() - 232.0).clamp(96.0, 440.0);
     let shown = crate::windows::new(ctx, tr!("Publish Settings"))
         // NDL: its own header (the title and the round close button) instead of egui's title bar.
         .title_bar(false)
         .open(&mut { open })
         .id(egui::Id::unique("publish_settings"))
-        .default_pos(at)
-        .default_width(660.0)
-        .resizable(true)
+        .pivot(egui::Align2::CENTER_CENTER)
+        .default_pos(room.center())
+        .default_width(width)
+        .resizable(false)
         .collapsible(false)
         .show(ctx, |ui| {
+            ui.set_width(width);
             if crate::theme::dialog_header(ui, Some(&*tr!("Publish Settings"))) {
                 open = false;
             }
-            settings(app, ui)
+            presets_row(app, ui);
+            ui.separator();
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+            let mut body = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            body.shrink_clip_rect(rect);
+            Area::both().id_salt(("publish-options", app.publish.selected.key())).auto_shrink([false, false]).show(&mut body, |ui| {
+                ui.set_width((width - 16.0).max(780.0));
+                settings(app, ui);
+            });
+            ui.separator();
+            footer(app, ui);
         });
     crate::a11y::name_title_bar(&shown, tr!("Publish Settings"));
     if !open {
@@ -336,8 +350,6 @@ fn settings_window(app: &mut App, ctx: &egui::Context) {
 }
 
 fn settings(app: &mut App, ui: &mut egui::Ui) {
-    presets_row(app, ui);
-    ui.separator();
     ui.horizontal_top(|ui| {
         // The formats, each with its switch; clicking a name shows its options.
         ui.vertical(|ui| {
@@ -371,12 +383,9 @@ fn settings(app: &mut App, ui: &mut egui::Ui) {
         });
         ui.add_space(12.0);
         ui.vertical(|ui| {
-            ui.set_min_height(360.0);
             options(app, ui, app.publish.selected);
         });
     });
-    ui.separator();
-    footer(app, ui);
 }
 
 /// The output name field, checked as you type and kept when it is one.
