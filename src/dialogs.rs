@@ -524,18 +524,29 @@ fn preference_body(ui: &mut egui::Ui, size: egui::Vec2, to_about: bool, show: im
     let look = crate::theme::creator();
     let (frame, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let mut nav = frame;
-    nav.max.x = nav.left() + (size.x * 0.26).clamp(112.0, 194.0);
+    nav.max.x = nav.left() + (size.x * 0.28).clamp(112.0, 208.0);
     let mut fields = frame;
     fields.min.x = nav.right() + 16.0;
     let mut rail = ui.new_child(egui::UiBuilder::new().max_rect(nav));
     rail.set_clip_rect(nav.intersect(ui.clip_rect()));
     Area::vertical().id_salt("prefs-rail").auto_shrink([false, false]).show(&mut rail, |ui| {
         for (index, (id, label)) in pages.iter().enumerate() {
-            let item = nodalia_theme::creator::home_row(ui, &look, preference_icon(id), label, index == selected);
+            let item = ui.horizontal(|ui| {
+                let (cell, hit) = ui.allocate_exact_size(egui::vec2(18.0, 28.0), egui::Sense::CLICK);
+                if let Some(icon) = nodalia_theme::icons::get(preference_icon(id)) {
+                    let tile = egui::Rect::from_center_size(cell.center(), egui::vec2(16.0, 16.0));
+                    let ink = ui.visuals().text_color();
+                    let accent = nodalia_theme::for_egui::color(look.palette.accent_default);
+                    nodalia_theme::icons::suite::paint_tool(ui.painter(), tile, icon, ink, accent);
+                }
+                let row = nodalia_theme::creator::nav_row(ui, &look, label, index == selected, false);
+                (row, hit.clicked())
+            });
+            let (item, icon_clicked) = item.inner;
             if to_about && index == selected {
                 item.scroll_to_me(Some(egui::Align::Center));
             }
-            if item.on_hover_text(label).clicked() {
+            if icon_clicked || item.on_hover_text(label).clicked() {
                 selected = index;
             }
         }
@@ -544,10 +555,10 @@ fn preference_body(ui: &mut egui::Ui, size: egui::Vec2, to_about: bool, show: im
     let (id, title) = &pages[selected];
     let mut body = ui.new_child(egui::UiBuilder::new().max_rect(fields));
     body.set_clip_rect(fields.intersect(ui.clip_rect()));
+    body.add(egui::Label::new(text(Type::Heading, title)).truncate()).on_hover_text(title);
+    body.separator();
     Area::both().id_salt(("prefs-content", *id)).auto_shrink([false, false]).show(&mut body, |ui| {
         ui.set_width((fields.width() - 16.0).max(500.0));
-        ui.label(text(Type::Heading, title));
-        ui.separator();
         show(ui, id);
     });
 }

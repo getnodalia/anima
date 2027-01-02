@@ -1,6 +1,6 @@
 # Nodalia migration: Ánima
 
-Preferences now keeps the ten desktop categories in a scrollable Creator rail with independent page positions, a stable frame and direct access to About. Filtering commands keeps the search field and hint in place. Native visual verification is pending.
+Preferences now keeps the ten desktop categories in a scrollable Creator rail with suite icons, truncated labels, a pinned heading and independent page positions, a stable frame and direct access to About. Filtering commands keeps the search field and hint in place. Native visual verification is pending.
 
 Category: Creator suite app (2D animation).
 Status: on the full Nodalia Design Language (Creator suite) as of 2026-11-15. Evidence: the
